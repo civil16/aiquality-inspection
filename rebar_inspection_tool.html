@@ -1,0 +1,2668 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>工地安全缺失報告生成器</title>
+  <style>
+    :root{
+      --bg:#f3f4f6;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --text:#1f2937;
+      --primary:#2563eb;
+      --primary-soft:#eff6ff;
+      --border:#e5e7eb;
+      --sidebar:#0f172a;
+      --sidebar-muted:#7c86b1;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:'Inter','Microsoft JhengHei',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+    button{font-family:inherit}
+    a{color:inherit;text-decoration:none}
+
+    .app-shell{display:block;min-height:100vh;background:var(--bg);}
+    .nav{display:flex;flex-wrap:wrap;gap:8px;}
+    .nav-item{display:flex;align-items:center;gap:8px;padding:8px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#dbeafe;font-size:15px;cursor:pointer;transition:background .2s,color .2s,transform .2s;}
+    .nav-item .icon{font-size:18px;}
+    .nav-item:hover{background:rgba(255,255,255,.12);transform:translateY(-1px);color:#fff;}
+    .nav-item.active{background:rgba(255,255,255,.22);color:#fff;border-color:rgba(255,255,255,.4);}
+
+    .top-nav-wrapper{background:var(--sidebar);border-bottom:1px solid rgba(255,255,255,.08);position:sticky;top:0;z-index:4;}
+    .top-nav{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 32px;flex-wrap:wrap;}
+    .top-nav-left{display:flex;align-items:center;gap:12px;color:#e2e8f0;}
+    .top-brand{display:flex;align-items:center;gap:10px;color:#fff;}
+    .logo-dot{width:32px;height:32px;border-radius:12px;background:linear-gradient(135deg,#38bdf8 0%,#6366f1 100%);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;}
+    .brand{display:flex;flex-direction:column;font-size:14px;color:#f8fafc;}
+    .brand strong{font-size:15px;}
+    .brand-sub{font-size:12px;color:#9daaf7;margin-top:2px;}
+    .top-nav-right{display:flex;align-items:center;gap:16px;font-size:13px;color:#e2e8f0;flex-wrap:wrap;}
+
+    .main-column{display:flex;flex-direction:column;min-width:0;background:var(--bg);}
+    .ghost-btn,.primary-btn{border-radius:10px;padding:8px 16px;border:1px solid var(--border);background:#f9fafb;color:var(--text);cursor:pointer;font-weight:600;transition:background .2s,box-shadow .2s;}
+    .primary-btn{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 12px 24px rgba(37,99,235,.2);}
+    .ghost-btn:hover{background:#e2e8f0;} .primary-btn:hover{box-shadow:0 16px 32px rgba(37,99,235,.28);}
+
+    .content-area{flex:1;padding:32px;display:flex;align-items:center;justify-content:center;}
+    .modal-open{overflow:hidden;}
+    .empty-state{display:flex;flex-direction:column;align-items:center;gap:12px;padding:80px 20px;color:var(--muted);text-align:center;}
+    .empty-state h2{margin:0;color:#1f2937;font-size:20px;}
+    .empty-state p{margin:0;font-size:14px;}
+    .empty-icon{width:84px;height:84px;border-radius:28px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:40px;}
+    .wizard-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+    .wizard-label{font-size:15px;font-weight:600;color:#0f172a;}
+    .wizard-dots{display:flex;gap:6px;}
+    .wizard-dot{width:12px;height:12px;border-radius:999px;background:#cbd5f5;opacity:.5;transition:.2s;}
+    .wizard-dot.active{background:#2563eb;opacity:1;}
+    .wizard-steps{min-height:540px;}
+    .wizard-step{display:none;}
+    .wizard-step.active{display:block;}
+    .wizard-nav{display:flex;align-items:center;justify-content:space-between;margin-top:18px;}
+    .wizard-step[data-step="1"] .toolbar{display:none !important;}
+    .finalize-panel{display:flex;flex-direction:column;gap:20px;text-align:center;align-items:center;}
+    .finalize-panel h2{margin:0;font-size:22px;}
+    .finalize-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+    .finalize-actions .btn{min-width:160px;}
+
+    .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;justify-content:center;align-items:flex-start;padding:48px 24px;overflow:auto;opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:900;}
+    #photoPreviewModal{z-index:1400;}
+    .modal-backdrop.show{opacity:1;pointer-events:auto;}
+    .modal-window{width:min(1100px,100%);background:var(--bg);border-radius:24px;box-shadow:0 32px 70px rgba(15,23,42,.35);transform:translateY(-16px);transition:transform .2s ease;overflow:hidden;}
+    .modal-backdrop.show .modal-window{transform:translateY(0);}
+    .modal-header{display:flex;justify-content:space-between;align-items:flex-start;padding:24px 28px;border-bottom:1px solid var(--border);background:var(--card);}
+    .modal-header h2{margin:0;font-size:20px;} .modal-header .panel-subtitle{margin-top:6px;font-size:13px;color:var(--muted);}
+    .close-modal{border:none;background:transparent;font-size:28px;color:var(--muted);cursor:pointer;line-height:1;} .close-modal:hover{color:var(--text);}
+    .modal-body{padding:24px 28px;}
+
+    .content-grid{display:grid;gap:24px;grid-template-columns:minmax(0,60%) minmax(0,40%);align-items:start;}
+    .panel{background:var(--card);border-radius:20px;border:1px solid var(--border);box-shadow:0 18px 35px rgba(15,23,42,.08);padding:26px 28px;}
+    .panel-title{margin:0;font-size:20px;font-weight:700;color:#111827;}
+    .panel-body{display:flex;flex-direction:column;gap:18px;}
+    .report-deadline{display:flex;gap:48px;flex-wrap:wrap;margin-top:6px;font-size:14px;}
+    .report-deadline strong{display:inline-block;min-width:140px;min-height:22px;}
+
+    .form-grid-2,.form-grid-3{display:grid;gap:16px;}
+    .form-grid-2{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .form-grid-3{grid-template-columns:repeat(3,minmax(0,1fr));}
+    label{display:block;font-size:13px;font-weight:600;color:#1f2937;margin-bottom:6px;}
+    input[type="text"],input[type="date"],input[type="number"],textarea,select{width:100%;border:1px solid rgba(148,163,184,.5);border-radius:12px;padding:11px 13px;font-size:14px;background:rgba(249,250,251,.95);transition:border-color .2s,box-shadow .2s;}
+    input:focus,textarea:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.15);background:#fff;}
+    textarea{min-height:110px;resize:vertical;}
+
+    .toolbar{display:flex;gap:12px;flex-wrap:wrap;}
+    .toolbar .btn{border-radius:12px;border:1px solid rgba(148,163,184,.5);background:#f8fafc;color:#1f2937;padding:9px 16px;cursor:pointer;font-weight:600;}
+    .toolbar .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 12px 24px rgba(37,99,235,.25);}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.5);font-size:12px;background:#f1f5f9;} input[type="checkbox"]{width:auto;}
+
+    .photos{border:1px dashed rgba(148,163,184,.6);border-radius:14px;background:#f9fafb;padding:12px;}
+    .thumb{position:relative;border:1px solid rgba(148,163,184,.5);border-radius:12px;overflow:hidden;background:#fff;}
+    .thumb img{width:100%;height:120px;object-fit:cover;display:block;cursor:zoom-in;}
+    .thumb .del{position:absolute;top:6px;right:6px;background:#fff;border:1px solid rgba(148,163,184,.6);border-radius:999px;padding:2px 6px;cursor:pointer;z-index:2;}
+    .thumb .cap{padding:6px 8px;font-size:12px;background:#f8fafc;}
+    .photo-preview-body{display:flex;flex-direction:column;gap:12px;}
+    .photo-preview-img{width:100%;max-height:70vh;object-fit:contain;border-radius:18px;background:#fff;}
+    .photo-preview-caption{font-size:14px;color:var(--muted);}
+    .previewable-img{cursor:zoom-in;}
+
+    .report-panel .meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0;font-size:13px;color:#475569;}
+    .section{margin-top:20px;} .section h3{margin:0 0 10px 0;font-size:15px;color:#0f172a;}
+    .badge{display:inline-block;background:rgba(37,99,235,.1);color:#1d4ed8;padding:2px 10px;border-radius:999px;font-size:12px;}
+    .lawbox{border:1px solid rgba(37,99,235,.15);background:rgba(37,99,235,.08);padding:12px;border-radius:14px;color:#1e3a8a;font-size:13px;}
+    .photogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;} .photogrid img{width:100%;height:140px;object-fit:cover;border-radius:12px;border:1px solid rgba(148,163,184,.35);}
+    .sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;} .sign div{border:1px dashed rgba(148,163,184,.6);border-radius:12px;height:72px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px;}
+
+    .rating-toolbar{background:#f9fbff;border-radius:22px;padding:16px 20px;gap:20px;box-shadow:0 18px 38px rgba(15,23,42,.06);margin-bottom:18px;}
+    .rating-toolbar .gallery-search{background:#fff;border-radius:999px;padding:10px 18px;box-shadow:0 12px 28px rgba(15,23,42,.05);}
+    .rating-toolbar .gallery-filter label{font-size:12px;color:#94a3b8;margin-bottom:4px;}
+    .rating-toolbar .gallery-filter select{border-radius:999px;padding:8px 14px;border:1px solid rgba(148,163,184,.5);background:#fff;min-width:140px;}
+
+    .rating-list{display:flex;flex-direction:column;gap:18px;}
+    .rating-card{display:flex;gap:20px;padding:22px;border:1px solid rgba(148,163,184,.25);border-radius:26px;background:#fff;box-shadow:0 24px 48px rgba(15,23,42,.08);align-items:flex-start;}
+    .rating-thumb{width:142px;height:110px;border-radius:18px;overflow:hidden;flex-shrink:0;background:#f1f5f9;position:relative;}
+    .rating-thumb img{width:100%;height:100%;object-fit:cover;cursor:zoom-in;}
+    .rating-main{flex:1;display:flex;gap:18px;align-items:stretch;}
+    .rating-info{flex:1;display:flex;flex-direction:column;gap:6px;}
+    .rating-title{font-weight:600;font-size:16px;color:#0f172a;}
+    .rating-topic{font-size:13px;color:#6b7280;}
+    .rating-categories{display:flex;flex-direction:column;gap:10px;margin-top:10px;}
+    .rating-stars-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+    .rating-category-label{font-size:13px;color:#1f2937;min-width:150px;}
+    .rating-stars{display:inline-flex;gap:4px;font-size:0;}
+    .rating-stars button{border:none;background:none;padding:0;font-size:20px;cursor:pointer;color:#d1d5db;transition:color .2s;}
+    .rating-stars button.filled{color:#facc15;}
+    .rating-stars button:focus{outline:2px solid rgba(37,99,235,.3);outline-offset:2px;border-radius:6px;}
+    .rating-note{font-size:12px;color:#475569;}
+    .rating-average{margin-top:8px;font-size:13px;color:#0f172a;font-weight:600;}
+    .rating-summary{font-size:13px;color:#1f2937;margin-top:8px;line-height:1.4;}
+    .rating-summary div{margin-bottom:2px;}
+    .rating-actions{display:flex;align-items:flex-start;gap:8px;}
+    .rating-actions button{border:1px solid rgba(248,113,113,.5);background:#fee2e2;border-radius:999px;padding:7px 18px;font-size:13px;color:#b91c1c;cursor:pointer;}
+    .rating-actions button:hover{background:#fee2e2;}
+    .rating-case{width:260px;margin-top:0;border:1px solid rgba(148,163,184,.35);border-radius:16px;padding:12px 14px;background:#f8fafc;display:flex;flex-direction:column;gap:10px;}
+    .rating-case-section{font-size:13px;color:#0f172a;}
+    .rating-case-title{font-weight:600;margin-bottom:4px;}
+    .rating-case-body{font-size:13px;color:#1f2937;line-height:1.5;}
+    .feedback-form{margin-top:16px;display:flex;flex-direction:column;gap:14px;}
+    .feedback-field label{display:block;font-size:13px;color:#475569;margin-bottom:6px;}
+    .feedback-field select,
+    .feedback-field textarea,
+    .feedback-field input[type="email"],
+    .feedback-field input[type="text"]{width:100%;border:1px solid var(--border);border-radius:14px;padding:10px 12px;font-size:14px;}
+    .feedback-field input[type="file"]{font-size:13px;}
+    .feedback-field textarea{min-height:120px;resize:vertical;}
+    .feedback-submit-wrapper{display:flex;flex-direction:column;align-items:center;margin-top:10px;gap:8px;}
+    .feedback-submit{border:none;border-radius:14px;background:var(--primary);color:#fff;font-size:15px;padding:10px 40px;cursor:pointer;box-shadow:0 10px 24px rgba(37,99,235,.25);}
+    .feedback-submit:disabled{opacity:.6;cursor:not-allowed;}
+    .feedback-submit:hover:not(:disabled){background:#1d4ed8;}
+    .feedback-status{font-size:13px;color:#475569;}
+    .feedback-status.success{color:#059669;}
+    .feedback-status.error{color:#dc2626;}
+
+    @media(max-width:1024px){
+      .rating-main{flex-direction:column;}
+      .rating-case{width:100%;}
+    }
+
+    .gallery-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px;}
+    .gallery-search{flex:1;min-width:220px;display:flex;align-items:center;border:1px solid var(--border);border-radius:14px;background:#fff;padding:8px 12px;gap:8px;}
+    .gallery-search input{border:none;flex:1;font-size:14px;padding:4px 0;}
+    .gallery-search input:focus{outline:none;}
+    .gallery-filter{display:flex;flex-direction:column;font-size:12px;color:var(--muted);}
+    .gallery-filter select{margin-top:4px;border:1px solid var(--border);border-radius:12px;padding:8px 10px;background:#fff;font-size:13px;min-width:140px;}
+    .gallery-stats{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:#475569;margin-bottom:10px;}
+    .gallery-stats strong{color:#111827;}
+    .gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;}
+    .gallery-section-title{grid-column:1/-1;font-size:13px;font-weight:600;color:#0f172a;background:#eef2ff;border-radius:14px;padding:6px 14px;}
+    .gallery-card{border:1px solid rgba(148,163,184,.4);border-radius:16px;background:#fff;box-shadow:0 10px 22px rgba(15,23,42,.07);overflow:hidden;display:flex;flex-direction:column;}
+    .gallery-thumb{position:relative;width:100%;padding-top:65%;overflow:hidden;background:#f1f5f9;}
+    .gallery-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;cursor:zoom-in;}
+    .gallery-tag{position:absolute;top:10px;left:10px;background:rgba(15,23,42,.75);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;z-index:2;}
+    .gallery-tag.history{background:rgba(217,119,6,.85);}
+    .gallery-meta{padding:12px 14px;display:flex;flex-direction:column;gap:6px;}
+    .gallery-name{font-weight:600;font-size:14px;color:#0f172a;}
+    .gallery-meta-row{font-size:12px;color:#6b7280;display:flex;justify-content:space-between;gap:8px;}
+    .gallery-meta-row.rating-summary{color:#475569;justify-content:flex-start;}
+    .gallery-empty{border:1px dashed rgba(148,163,184,.6);border-radius:16px;padding:40px;text-align:center;color:#64748b;background:#f8fafc;margin:12px 0;}
+
+    @media(max-width:1200px){.form-grid-2,.form-grid-3{grid-template-columns:1fr;}}
+    @media(max-width:900px){
+      .top-nav{padding:12px 20px;}
+      .content-area{padding:20px;}
+    }
+
+    @media print{
+      @page{
+        size:A4;
+        margin:15mm;
+        background:#fff;
+      }
+      html,body{
+        background:#fff !important;
+        color:#1f2937;
+        font-size:12pt;
+        margin:0 !important;
+        padding:0 !important;
+        -webkit-print-color-adjust:exact !important;
+        print-color-adjust:exact !important;
+        box-shadow:none !important;
+      }
+      .app-shell,.top-nav-wrapper,.sidebar,.nav,#ratingModal,#galleryModal,#photoPreviewModal,#feedbackModal,.empty-state,.app-shell>.sidebar,.app-shell>.main-column>.content-area>.empty-state{display:none !important;}
+      .modal-backdrop{
+        display:block !important;
+        position:static !important;
+        inset:auto !important;
+        background:#fff !important;
+        padding:0 !important;
+        margin:0 !important;
+        min-height:auto !important;
+        box-shadow:none !important;
+      }
+      .modal-window{
+        width:100% !important;
+        max-width:100% !important;
+        border:none !important;
+        border-radius:0 !important;
+        background:#fff !important;
+        box-shadow:none !important;
+        margin:0 !important;
+        padding:0 !important;
+        overflow:visible !important;
+      }
+      .modal-body{
+        padding:0 !important;
+        background:#fff !important;
+      }
+      .content-area{padding:0;background:#fff !important;}
+      .wizard-steps{
+        display:block !important;
+        margin:0 !important;
+        background:#fff !important;
+      }
+      .wizard-step{display:none !important;}
+      .wizard-step[data-step="2"]{display:block !important;}
+      .wizard-header,.wizard-nav{display:none !important;}
+      .panel{
+        box-shadow:none !important;
+        border:none !important;
+        border-radius:0 !important;
+        background:#fff !important;
+        padding:0 !important;
+      }
+      #reportCard{
+        margin:0 !important;
+        background:#fff !important;
+        padding:0 !important;
+        width:100% !important;
+      }
+      #reportCard .panel-subtitle{display:none;}
+      #uploadModal .modal-header{display:none !important;}
+      .report-panel .meta{grid-template-columns:repeat(2,minmax(0,1fr));font-size:12px;color:#1f2937;}
+      .section h3{color:#0f172a;margin-bottom:6px;}
+      .lawbox{border:1px solid #c7d2fe;background:#eef2ff;color:#1e3a8a;}
+      .report-deadline span{font-size:12px;}
+      .sign div{border:1px dashed #cbd5f5;height:auto;padding:24px 12px;}
+      .photogrid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;}
+      .photogrid img{
+        border-radius:12px;
+        border:1px solid #e2e8f0;
+        padding:4px;
+        background:#fff;
+        height:auto !important;
+        max-height:none !important;
+        object-fit:cover;
+      }
+      footer{display:none;}
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="main-column">
+      <div class="top-nav-wrapper">
+        <div class="top-nav">
+          <div class="top-nav-left">
+            <div class="top-brand">
+              <span class="logo-dot">工</span>
+              <div class="brand">
+                <strong>工地巡檢中心</strong>
+                <span class="brand-sub">Inspection Console</span>
+              </div>
+            </div>
+            <nav class="nav">
+              <button class="nav-item" id="navUpload"><span class="icon">📤</span><span>上傳照片</span></button>
+              <button class="nav-item" id="navGallery"><span class="icon">🖼️</span><span>圖片總覽</span></button>
+              <button class="nav-item" id="navRating"><span class="icon">⭐</span><span>使用者評分</span></button>
+              <button class="nav-item" id="navFeedback"><span class="icon">💬</span><span>我的回饋</span></button>
+            </nav>
+          </div>
+          <div class="top-nav-right">
+            <button class="nav-item" style="border-style:dashed;"><span class="icon">⚙️</span><span>參數設定</span></button>
+          </div>
+        </div>
+      </div>
+
+      <main class="content-area">
+        <div class="empty-state">
+          <div class="empty-icon">🗂️</div>
+          <h2>尚未選擇功能</h2>
+          <p>請從上方選擇「上傳照片」開始。</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="uploadModal">
+    <div class="modal-window">
+      <div class="modal-header">
+        <div>
+          <h2>上傳照片與生成報告</h2>
+          <p class="panel-subtitle">上傳現場照片並補齊缺失資訊，系統將比對知識庫案例</p>
+        </div>
+        <button type="button" class="close-modal" id="closeModal" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="wizard-header">
+          <div class="wizard-label" id="wizardStepLabel">步驟 1 / 3：填寫缺失資訊</div>
+          <div class="wizard-dots">
+            <span class="wizard-dot active" data-step-dot="1"></span>
+            <span class="wizard-dot" data-step-dot="2"></span>
+            <span class="wizard-dot" data-step-dot="3"></span>
+          </div>
+        </div>
+        <div class="wizard-steps">
+          <div class="wizard-step active" data-step="1">
+            <section class="panel">
+              <div class="panel-body">
+                <div class="form-grid-2">
+                  <div>
+                    <label>專案名稱</label>
+                    <input id="projectName" type="text" placeholder="例如：XX 大樓新建工程" />
+                  </div>
+                  <div>
+                    <label>工地/場址</label>
+                    <input id="siteLocation" type="text" placeholder="地址或工地名稱" />
+                  </div>
+                  <div>
+                    <label>稽核日期</label>
+                    <input id="auditDate" type="date" />
+                  </div>
+                  <div>
+                    <label>稽核人</label>
+                    <input id="auditor" type="text" placeholder="姓名／單位" />
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div>
+                    <label>主題</label>
+                    <input id="topic" type="text" placeholder="缺失主題（例：材料堆放不當、墜落防護不足）" />
+                  </div>
+                  <div>
+                    <label>說明（事實描述）</label>
+                    <textarea id="description" placeholder="客觀描述現場狀況、位置、數量、規格、時間點等"></textarea>
+                  </div>
+                </div>
+
+                <div class="form-grid-3">
+                  <div>
+                    <label>缺失等級</label>
+                    <select id="severity">
+                      <option value="一般">一般</option>
+                      <option value="重大">重大</option>
+                      <option value="危及生命">危及生命</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-grid-3">
+                  <div>
+                    <label>法規章節</label>
+                    <input id="lawChapter" type="text" placeholder="例：職業安全衛生設施規則 第X章第Y節" list="law-chapter-list" />
+                    <datalist id="law-chapter-list"></datalist>
+                  </div>
+                  <div>
+                    <label>法規條號</label>
+                    <input id="lawArticle" type="text" placeholder="例：第 XXX 條" list="law-article-list" />
+                    <datalist id="law-article-list"></datalist>
+                  </div>
+                  <div>
+                    <label>法規要點</label>
+                    <input id="lawKey" type="text" placeholder="簡述重點（自動帶入可再修改）" />
+                  </div>
+                </div>
+
+                <div>
+                  <label>改善建議</label>
+                  <textarea id="suggestion" placeholder="提出具體可行的改善作為、材料/規格、負責單位等"></textarea>
+                </div>
+
+                <div>
+                  <label>上傳現場照片（可多張）</label>
+                  <input id="photos" type="file" accept="image/*" multiple />
+                  <div id="photoList" class="photos" style="margin-top:10px;"></div>
+                </div>
+
+                <div class="toolbar">
+                  <button class="btn ghost" id="importJsonBtn">匯入 JSON</button>
+                  <button class="btn ghost" id="exportJsonBtn">下載 JSON</button>
+                  <button class="btn ghost" id="aiDetectBtn">AI 判斷缺失</button>
+                  <button class="btn" id="clearBtn">清空</button>
+                  <div class="pill"><input type="checkbox" id="saveLocal"/> 自動暫存</div>
+                  <div class="pill">版本 <strong>v1.0</strong></div>
+                </div>
+
+                <div class="toolbar">
+                  <button class="btn primary" id="buildBtn">一鍵生成報告</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="wizard-step" data-step="2">
+            <section class="panel report-panel" id="reportCard">
+              <h2 class="panel-title" style="margin-bottom:8px;">工地安全缺失報告</h2>
+                <div class="meta">
+                  <div><strong>專案名稱：</strong><span id="r_projectName">—</span></div>
+                  <div><strong>工地/場址：</strong><span id="r_siteLocation">—</span></div>
+                  <div><strong>稽核日期：</strong><span id="r_auditDate">—</span></div>
+                  <div><strong>稽核人：</strong><span id="r_auditor">—</span></div>
+                </div>
+                <div class="section">
+                  <h3>討論事項／觀察重點</h3>
+                  <div><span class="badge" id="r_severity">一般</span>　主題：<strong id="r_topic">—</strong></div>
+                  <div style="margin-top:6px;" id="r_description">—</div>
+                </div>
+                <div class="section">
+                  <h3>違反法規</h3>
+                  <div class="lawbox">
+                    <div><strong id="r_lawChapter">—</strong>　<span id="r_lawArticle"></span></div>
+                    <div style="margin-top:4px" id="r_lawKey">—</div>
+                  </div>
+                </div>
+                <div class="section">
+                  <h3>結論與改善建議</h3>
+                  <div id="r_suggestion">—</div>
+                  <div class="report-deadline">
+                    <span>建議限期：<strong id="r_due"></strong></span>
+                    <span>擬開罰金額：<strong id="r_penalty"></strong></span>
+                  </div>
+                </div>
+                <div class="section">
+                  <h3>現場照片</h3>
+                  <div id="r_photos" class="photogrid"></div>
+                </div>
+              <div class="section">
+                <h3>簽核</h3>
+                <div class="sign">
+                  <div>承攬商代表簽章</div>
+                  <div>監造單位簽章</div>
+                  <div>業主/工地主任簽章</div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="wizard-step" data-step="3">
+            <section class="panel finalize-panel">
+              <div>
+                <h2>匯出 PDF</h2>
+                <p style="margin:6px 0 0;color:#475569;">請確認前兩步資料無誤後，點擊下方按鈕即可輸出最終報告。</p>
+              </div>
+              <div class="finalize-actions">
+                <button class="btn primary" id="printBtn">匯出 PDF（列印）</button>
+                <button class="btn ghost" id="wordBtn">下載 Word</button>
+              </div>
+              <p style="margin:0;color:#94a3b8;font-size:13px;">列印視窗中請關閉頁首/頁尾，即可取得純報告版面。</p>
+            </section>
+          </div>
+        </div>
+        <div class="wizard-nav">
+          <button class="ghost-btn" id="wizardPrev">上一步</button>
+          <button class="primary-btn" id="wizardNext">前往報告預覽</button>
+        </div>
+        <div id="caseBox" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="ratingModal">
+    <div class="modal-window" style="max-width:960px">
+      <div class="modal-header">
+        <div>
+          <h2>使用者評分</h2>
+          <p class="panel-subtitle">針對各張照片給予 1~5 顆星作為參考</p>
+        </div>
+        <button type="button" class="close-modal" id="closeRatingModal" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <section class="panel">
+          <div class="panel-body">
+            <div class="gallery-toolbar rating-toolbar">
+              <div class="gallery-search">
+                <span>🔍</span>
+                <input id="ratingSearch" type="search" placeholder="搜尋照片描述、檔名或主題" />
+              </div>
+              <div class="gallery-filter">
+                <label for="ratingSource">資料來源</label>
+                <select id="ratingSource">
+                  <option value="all">全部來源</option>
+                  <option value="current">目前草稿</option>
+                  <option value="history">歷史紀錄</option>
+                </select>
+              </div>
+              <div class="gallery-filter">
+                <label for="ratingFilter">分類</label>
+                <select id="ratingFilter">
+                  <option value="all">全部類別</option>
+                  <option value="untagged">未分類</option>
+                </select>
+              </div>
+              <div class="gallery-filter">
+                <label for="ratingSort">排序</label>
+                <select id="ratingSort">
+                  <option value="latest">最新上傳</option>
+                  <option value="name">檔名</option>
+                </select>
+              </div>
+            </div>
+            <div class="gallery-empty" id="ratingEmpty">尚未選擇照片，可透過搜尋或調整篩選條件。</div>
+            <div class="rating-list" id="ratingList"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="galleryModal">
+    <div class="modal-window" style="max-width:960px">
+      <div class="modal-header">
+        <div>
+          <h2>圖片總覽</h2>
+          <p class="panel-subtitle">快速瀏覽當前任務的上傳照片與分類</p>
+        </div>
+        <button type="button" class="close-modal" id="closeGalleryModal" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <section class="panel">
+          <div class="panel-body">
+            <div class="gallery-toolbar">
+              <div class="gallery-search">
+                <span>🔍</span>
+                <input id="gallerySearch" type="search" placeholder="搜尋照片描述或檔名" />
+              </div>
+              <div class="gallery-filter">
+                <label for="gallerySource">資料來源</label>
+                <select id="gallerySource">
+                  <option value="all">全部來源</option>
+                  <option value="current">目前草稿</option>
+                  <option value="history">歷史紀錄</option>
+                </select>
+              </div>
+              <div class="gallery-filter">
+                <label for="galleryFilter">分類</label>
+                <select id="galleryFilter">
+                  <option value="all">全部類別</option>
+                  <option value="untagged">未分類</option>
+                </select>
+              </div>
+              <div class="gallery-filter">
+                <label for="gallerySort">排序</label>
+                <select id="gallerySort">
+                  <option value="latest">最新上傳</option>
+                  <option value="name">檔名</option>
+                </select>
+              </div>
+            </div>
+            <div class="gallery-stats">
+              <div>總數：<strong id="galleryCount">0</strong></div>
+              <div>歷史照片：<strong id="galleryHistoryCount">0</strong></div>
+              <div>每頁顯示：<strong>9 張</strong></div>
+              <div>最新上傳：<strong id="galleryLatest">—</strong></div>
+            </div>
+            <div class="gallery-empty" id="galleryEmpty">尚未上傳任何照片，請先透過「上傳照片」新增。</div>
+            <div class="gallery-grid" id="galleryGrid"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="photoPreviewModal">
+    <div class="modal-window" style="max-width:900px">
+      <div class="modal-header">
+        <div>
+          <h2>照片預覽</h2>
+          <p class="panel-subtitle">點擊縮圖後，可放大檢視原始照片</p>
+        </div>
+        <button type="button" class="close-modal" id="closePhotoPreview" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="photo-preview-body">
+          <img id="photoPreviewImage" class="photo-preview-img" src="" alt="照片預覽" />
+          <div id="photoPreviewCaption" class="photo-preview-caption">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="feedbackModal">
+    <div class="modal-window" style="max-width:640px">
+      <div class="modal-header">
+        <div>
+          <h2>使用者回饋</h2>
+          <p class="panel-subtitle">感謝您的使用與建議</p>
+        </div>
+        <button type="button" class="close-modal" id="closeFeedbackModal" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <section class="panel">
+          <div class="panel-body" style="font-size:15px;line-height:1.4;color:#1f2937;">
+            <div style="border:1px solid #0f172a;border-radius:16px;padding:16px 18px;background:#f8fafc;margin-bottom:16px;">
+              <p style="margin:0;">感謝您的使用！</p>
+              <p style="margin:0;">若您在操作過程中遇到任何問題、內容錯誤，</p>
+              <p style="margin:0;">或有功能優化建議，歡迎留下您的寶貴意見。</p>
+              <p style="margin:0;">您的回饋將協助我們持續改善，</p>
+              <p style="margin:0;">提供更精準且符合現場需求的工地缺失判讀服務。</p>
+            </div>
+            <div class="feedback-form">
+              <div class="feedback-field">
+                <label for="feedbackUser">使用者</label>
+                <input type="text" id="feedbackUser" placeholder="您的姓名 / 單位" />
+              </div>
+              <div class="feedback-field">
+                <label for="feedbackType">回饋類型</label>
+                <select id="feedbackType">
+                  <option value="issue">遇到問題</option>
+                  <option value="content">內容修正</option>
+                  <option value="feature">功能建議</option>
+                  <option value="other">其他</option>
+                </select>
+              </div>
+              <div class="feedback-field">
+                <label for="feedbackMessage">回饋內容</label>
+                <textarea id="feedbackMessage" placeholder="請描述問題或建議..."></textarea>
+              </div>
+              <div class="feedback-field">
+                <label>上傳檔案</label>
+                <input type="file" id="feedbackFile" />
+              </div>
+              <div class="feedback-field">
+                <label for="feedbackEmail">Email（選填）</label>
+                <input type="email" id="feedbackEmail" placeholder="example@domain.com" />
+              </div>
+              <div class="feedback-submit-wrapper">
+                <button type="button" class="feedback-submit" id="feedbackSubmit">送出回饋</button>
+                <div class="feedback-status" id="feedbackStatus"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <input id="jsonFile" type="file" accept="application/json" hidden />
+  <script>
+    const KNOWLEDGE_URL = '/knowledge/knowledge_base.json';
+    const TOPIC_KEYWORDS = [
+      { topic:'墜落防護', keywords:['墜落','防護'] },
+      { topic:'材料堆放', keywords:['材料','堆放','堆疊'] },
+      { topic:'機電設備', keywords:['機電','設備','配電'] }
+    ];
+    const DEFAULT_LAW_DB = [
+      {title:"職業安全衛生設施規則", chapter:"職業安全衛生設施規則 第4章 墜落、物體飛落與崩塌防止", article:"第164條", key:"工作場所四周應設置護欄、安全網、蓋板或其他防墜設施。"},
+      {title:"職業安全衛生設施規則", chapter:"職業安全衛生設施規則 第5章 起重與吊掛作業", article:"第227條", key:"吊掛作業應使用適當索具並防止脫落，作業半徑內非相關人員不得進入。"},
+      {title:"職業安全衛生設施規則", chapter:"職業安全衛生設施規則 第3章 機械與設備", article:"第80條", key:"機械運轉部位應設置防護裝置，並定期檢點與維護。"},
+      {title:"職業安全衛生設施規則", chapter:"職業安全衛生設施規則 第9章 火災與爆炸防止", article:"第282條", key:"易燃物品之儲放應保持通風與防火間距，禁火區明確標示。"},
+      {title:"廢棄物清理法", chapter:"廢棄物清理法 施工現場管理", article:"第27條", key:"廢棄物應分類、妥善收容並防止飛散、流失、滲漏。"}
+    ];
+
+    const WIZARD_LABELS = {
+      1:'步驟 1 / 3：填寫缺失資訊',
+      2:'步驟 2 / 3：確認報告內容',
+      3:'步驟 3 / 3：匯出 PDF'
+    };
+    const WIZARD_NEXT_TEXT = {
+      1:'前往報告預覽',
+      2:'前往匯出'
+    };
+    const MAX_WIZARD_STEP = 3;
+    let LAW_DB = [...DEFAULT_LAW_DB];
+    let knowledgeTopics = [];
+    let knowledgeEntries = [];
+    let currentKnowledgeEntry = null;
+    let isApplyingCase = false;
+    let autoSelectTimer = null;
+    let userInputTopic = '';
+    let userInputDescription = '';
+    const FEATURE_SIZE = 32;
+    const FEATURE_BLOCKS = 8;
+    const DISTANCE_WEIGHT = 150;
+    const RATING_CATEGORIES = [
+      { key:'content', label:'缺失內容符合性' },
+      { key:'potential', label:'潛在缺失辨識' },
+      { key:'scene', label:'場景描述準確性' },
+      { key:'law', label:'法規合適性' }
+    ];
+    const DEBUG_AI = false;
+    let lastCandidateSnapshot = [];
+    let lastTopicRanking = [];
+    let knowledgeImageFeatures = new Map();
+    const imageFeatureCache = new Map();
+    let photoFeature = null;
+    let photoFeatureSrc = '';
+    const PHOTO_HISTORY_KEY = 'photo_gallery_history_v1';
+    const MAX_HISTORY = 150;
+    let galleryHistory = [];
+    let latestReportData = null;
+
+    const qs = (sel)=>document.querySelector(sel);
+    const qsa = (sel)=>Array.from(document.querySelectorAll(sel));
+    const el = {
+      navUpload: qs('#navUpload'),
+      navRating: qs('#navRating'),
+      navGallery: qs('#navGallery'),
+      navFeedback: qs('#navFeedback'),
+      uploadModal: qs('#uploadModal'),
+      ratingModal: qs('#ratingModal'),
+      galleryModal: qs('#galleryModal'),
+      photoPreviewModal: qs('#photoPreviewModal'),
+      feedbackModal: qs('#feedbackModal'),
+      closeModal: qs('#closeModal'),
+      closeRatingModal: qs('#closeRatingModal'),
+      closeGalleryModal: qs('#closeGalleryModal'),
+      closePhotoPreview: qs('#closePhotoPreview'),
+      closeFeedbackModal: qs('#closeFeedbackModal'),
+      emptyState: qs('.empty-state'),
+      contentArea: qs('.content-area'),
+
+      projectName: qs('#projectName'),
+      siteLocation: qs('#siteLocation'),
+      auditDate: qs('#auditDate'),
+      auditor: qs('#auditor'),
+      topic: qs('#topic'),
+      description: qs('#description'),
+      severity: qs('#severity'),
+      lawChapter: qs('#lawChapter'),
+      lawArticle: qs('#lawArticle'),
+      lawKey: qs('#lawKey'),
+      suggestion: qs('#suggestion'),
+      ratingSearch: qs('#ratingSearch'),
+      ratingSource: qs('#ratingSource'),
+      ratingFilter: qs('#ratingFilter'),
+      ratingSort: qs('#ratingSort'),
+      ratingList: qs('#ratingList'),
+      ratingEmpty: qs('#ratingEmpty'),
+      photos: qs('#photos'),
+      photoList: qs('#photoList'),
+      aiDetectBtn: qs('#aiDetectBtn'),
+      photoPreviewImage: qs('#photoPreviewImage'),
+      photoPreviewCaption: qs('#photoPreviewCaption'),
+      gallerySource: qs('#gallerySource'),
+      gallerySearch: qs('#gallerySearch'),
+      galleryFilter: qs('#galleryFilter'),
+      gallerySort: qs('#gallerySort'),
+      galleryGrid: qs('#galleryGrid'),
+      galleryEmpty: qs('#galleryEmpty'),
+      galleryCount: qs('#galleryCount'),
+      galleryHistoryCount: qs('#galleryHistoryCount'),
+      galleryLatest: qs('#galleryLatest'),
+      buildBtn: qs('#buildBtn'),
+      printBtn: qs('#printBtn'),
+      wordBtn: qs('#wordBtn'),
+      clearBtn: qs('#clearBtn'),
+      saveLocal: qs('#saveLocal'),
+      importJsonBtn: qs('#importJsonBtn'),
+      exportJsonBtn: qs('#exportJsonBtn'),
+      jsonFile: qs('#jsonFile'),
+      caseBox: qs('#caseBox'),
+      wizardStepLabel: qs('#wizardStepLabel'),
+      wizardPrev: qs('#wizardPrev'),
+      wizardNext: qs('#wizardNext'),
+      wizardDots: qsa('[data-step-dot]'),
+      wizardSteps: qsa('.wizard-step'),
+      feedbackUser: qs('#feedbackUser'),
+      feedbackType: qs('#feedbackType'),
+      feedbackMessage: qs('#feedbackMessage'),
+      feedbackFile: qs('#feedbackFile'),
+      feedbackEmail: qs('#feedbackEmail'),
+      feedbackSubmit: qs('#feedbackSubmit'),
+      feedbackStatus: qs('#feedbackStatus'),
+      r: {
+        projectName: qs('#r_projectName'),
+        siteLocation: qs('#r_siteLocation'),
+        auditDate: qs('#r_auditDate'),
+        auditor: qs('#r_auditor'),
+        topic: qs('#r_topic'),
+        description: qs('#r_description'),
+        severity: qs('#r_severity'),
+        lawChapter: qs('#r_lawChapter'),
+        lawArticle: qs('#r_lawArticle'),
+        lawKey: qs('#r_lawKey'),
+        suggestion: qs('#r_suggestion'),
+        due: qs('#r_due'),
+        penalty: qs('#r_penalty'),
+        photos: qs('#r_photos')
+      }
+    };
+
+    let activeNav = null;
+    let aiDetecting = false;
+    let autoAiTimer = null;
+    let feedbackSubmitting = false;
+    let currentWizardStep = 1;
+    let topicLocked = false;
+    let descriptionLocked = false;
+
+    function setActiveNav(button){
+      if(activeNav) activeNav.classList.remove('active');
+      if(button) button.classList.add('active');
+      activeNav = button || null;
+    }
+
+    function updateAiButtonState(loading){
+      if(!el.aiDetectBtn) return;
+      aiDetecting = !!loading;
+      el.aiDetectBtn.disabled = loading;
+      el.aiDetectBtn.textContent = loading ? 'AI 判斷中…' : 'AI 判斷缺失';
+    }
+
+    function hasUserContext(){
+      const topicVal = (el.topic?.value || '').trim();
+      const descVal = (el.description?.value || '').trim();
+      return photoStore.length > 0 || !!topicVal || !!descVal;
+    }
+
+    function scheduleAiDetection(){
+      if(autoAiTimer){
+        clearTimeout(autoAiTimer);
+        autoAiTimer = null;
+      }
+      if(aiDetecting || !photoStore.length || !knowledgeEntries.length){
+        return;
+      }
+      autoAiTimer = setTimeout(()=>{
+        autoAiTimer = null;
+        if(aiDetecting || !photoStore.length || !knowledgeEntries.length) return;
+        runAiDetection({ silent: true });
+      }, 600);
+    }
+
+    function updateModalBodyState(){
+      const open = [el.uploadModal, el.ratingModal, el.galleryModal, el.photoPreviewModal, el.feedbackModal].some(mod=>mod?.classList.contains('show'));
+      if(open){
+        document.body.classList.add('modal-open');
+      }else{
+        document.body.classList.remove('modal-open');
+      }
+    }
+
+    function openUploadModal(){
+      if(!el.uploadModal) return;
+      el.uploadModal.classList.add('show');
+      el.ratingModal?.classList.remove('show');
+      setActiveNav(el.navUpload);
+      setWizardStep(1);
+      renderReport(false);
+      updateModalBodyState();
+    }
+
+    function closeUploadModal(){
+      if(!el.uploadModal) return;
+      el.uploadModal.classList.remove('show');
+      updateModalBodyState();
+    }
+
+    function openRatingModal(){
+      if(!el.ratingModal) return;
+      el.ratingModal.classList.add('show');
+      el.uploadModal?.classList.remove('show');
+      setActiveNav(el.navRating);
+      renderRatingList();
+      updateModalBodyState();
+    }
+
+    function closeRatingModal(){
+      if(!el.ratingModal) return;
+      el.ratingModal.classList.remove('show');
+      updateModalBodyState();
+    }
+
+    function openGalleryModal(){
+      if(!el.galleryModal) return;
+      el.galleryModal.classList.add('show');
+      el.uploadModal?.classList.remove('show');
+      el.ratingModal?.classList.remove('show');
+      setActiveNav(el.navGallery);
+      renderGallery();
+      updateModalBodyState();
+    }
+
+    function closeGalleryModal(){
+      if(!el.galleryModal) return;
+      el.galleryModal.classList.remove('show');
+      updateModalBodyState();
+    }
+
+    function openPhotoPreview(photo){
+      if(!photo || !el.photoPreviewModal) return;
+      if(el.photoPreviewImage){
+        el.photoPreviewImage.src = photo.dataUrl || '';
+        el.photoPreviewImage.alt = photo.name || '照片預覽';
+      }
+      if(el.photoPreviewCaption){
+        const caption = photo.caption?.trim();
+        const label = photo.name || '未命名照片';
+        el.photoPreviewCaption.textContent = caption || label || '—';
+      }
+      el.photoPreviewModal.classList.add('show');
+      updateModalBodyState();
+    }
+
+    function closePhotoPreview(){
+      if(!el.photoPreviewModal) return;
+      el.photoPreviewModal.classList.remove('show');
+      updateModalBodyState();
+    }
+
+    function openFeedbackModal(){
+      if(!el.feedbackModal) return;
+      el.feedbackModal.classList.add('show');
+      el.uploadModal?.classList.remove('show');
+      el.ratingModal?.classList.remove('show');
+      el.galleryModal?.classList.remove('show');
+      setActiveNav(el.navFeedback);
+      setFeedbackStatus('');
+      updateModalBodyState();
+    }
+
+    function closeFeedbackModal(){
+      if(!el.feedbackModal) return;
+      el.feedbackModal.classList.remove('show');
+      updateModalBodyState();
+    }
+
+    const dlChapter = qs('#law-chapter-list');
+    const dlArticle = qs('#law-article-list');
+
+    function updateLawDatalists(){
+      if(!dlChapter || !dlArticle) return;
+      dlChapter.innerHTML='';
+      dlArticle.innerHTML='';
+      const chapters = Array.from(new Set(LAW_DB.map(x=>x.chapter).filter(Boolean))).sort();
+      const articles = Array.from(new Set(LAW_DB.map(x=>x.article).filter(Boolean))).sort();
+      chapters.forEach(c=>{
+        const o=document.createElement('option');
+        o.value=c;
+        dlChapter.appendChild(o);
+      });
+      articles.forEach(a=>{
+        const o=document.createElement('option');
+        o.value=a;
+        dlArticle.appendChild(o);
+      });
+    }
+    updateLawDatalists();
+
+    el.lawChapter?.addEventListener('change', ()=>{
+      const row = LAW_DB.find(x=>x.chapter===el.lawChapter.value && (!el.lawArticle.value || x.article===el.lawArticle.value));
+      if(row){
+        el.lawKey.value = row.key;
+        if(!el.lawArticle.value) el.lawArticle.value=row.article;
+      }
+    });
+    el.lawArticle?.addEventListener('change', ()=>{
+      const row = LAW_DB.find(x=>x.article===el.lawArticle.value && (!el.lawChapter.value || x.chapter===el.lawChapter.value));
+      if(row){
+        el.lawKey.value=row.key;
+        if(!el.lawChapter.value) el.lawChapter.value=row.chapter;
+      }
+    });
+
+    let photoStore = [];
+    el.photos?.addEventListener('change', async (e)=>{
+      const files = [...e.target.files];
+      const newEntries = [];
+      const context = getCurrentTopicContext();
+      for(const f of files){
+        const dataUrl = await fileToDataURL(f);
+        const photo = ensurePhotoMeta({name:f.name, dataUrl, caption:''}, '未命名照片', context);
+        photo.source = 'current';
+        photoStore.push(photo);
+        newEntries.push(photo);
+      }
+      addPhotosToHistory(newEntries);
+      renderThumbs();
+      autosave();
+    });
+
+    function renderThumbs(){
+      if(!el.photoList) return;
+      el.photoList.innerHTML='';
+      photoStore.forEach((p,i)=>{
+        const wrap = document.createElement('div');
+        wrap.className='thumb';
+        wrap.innerHTML = `
+          <img src="${p.dataUrl}" alt="photo-${i}"/>
+          <button class="del" title="刪除" data-idx="${i}">×</button>
+          <div class="cap"><input data-cap="${i}" type="text" placeholder="照片說明" value="${escapeHtml(p.caption)}" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:8px"/></div>
+        `;
+        const img = wrap.querySelector('img');
+        if(img){
+          img.classList.add('previewable-img');
+          img.title = '點擊放大檢視';
+          img.addEventListener('click', ()=>openPhotoPreview(p));
+        }
+        el.photoList.appendChild(wrap);
+      });
+      el.photoList.querySelectorAll('.del').forEach(btn=>btn.addEventListener('click', (e)=>{
+        const idx = +e.currentTarget.dataset.idx;
+        photoStore.splice(idx,1);
+        renderThumbs();
+        autosave();
+      }));
+      el.photoList.querySelectorAll('input[data-cap]').forEach(inp=>inp.addEventListener('input',(e)=>{
+        const idx = +e.currentTarget.dataset.cap;
+        if(photoStore[idx]) photoStore[idx].caption = e.currentTarget.value;
+        autosave();
+      }));
+      updatePhotoFeature();
+      scheduleAiDetection();
+      renderGallery();
+      renderRatingList();
+    }
+
+    function fileToDataURL(file){
+      return new Promise((res,rej)=>{
+        const fr = new FileReader();
+        fr.onload = ()=>res(fr.result);
+        fr.onerror = rej;
+        fr.readAsDataURL(file);
+      });
+    }
+
+    function escapeHtml(s){
+      return String(s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#039;' }[m]));
+    }
+
+    function parseDataUrl(dataUrl){
+      if(typeof dataUrl !== 'string') return null;
+      const match = dataUrl.match(/^data:(.*?);base64,(.+)$/);
+      if(!match) return null;
+      return {
+        mediaType: match[1] || 'image/png',
+        base64Data: match[2]
+      };
+    }
+
+    function setFeedbackStatus(message='', state=''){
+      if(!el.feedbackStatus) return;
+      el.feedbackStatus.textContent = message || '';
+      el.feedbackStatus.classList.remove('success','error');
+      if(state){
+        el.feedbackStatus.classList.add(state);
+      }
+    }
+
+    function ensurePhotoMeta(photo, fallbackName='未命名照片', context={}){
+      if(!photo) return photo;
+      if(photo.caption === undefined) photo.caption = '';
+      if(!photo.name) photo.name = fallbackName;
+      if(!photo.uploadedAt){
+        photo.uploadedAt = new Date().toISOString();
+      }
+      if(!photo.source) photo.source = context.source || 'current';
+      if(context.topicId && !photo.topicId) photo.topicId = context.topicId;
+      if(context.topicTitle && !photo.topicTitle) photo.topicTitle = context.topicTitle;
+      if(!photo.id) photo.id = `photo-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+      ensurePhotoRatings(photo);
+      if(photo.discussion === undefined) photo.discussion = '';
+      if(photo.lawChapter === undefined) photo.lawChapter = '';
+      if(photo.lawArticle === undefined) photo.lawArticle = '';
+      if(photo.lawKey === undefined) photo.lawKey = '';
+      return photo;
+    }
+
+    async function submitFeedback(){
+      if(feedbackSubmitting) return;
+      const payload = {
+        user: el.feedbackUser?.value.trim() || '',
+        type: el.feedbackType?.value || 'issue',
+        message: el.feedbackMessage?.value.trim() || '',
+        email: el.feedbackEmail?.value.trim() || ''
+      };
+      if(!payload.message){
+        setFeedbackStatus('請輸入回饋內容','error');
+        return;
+      }
+      const fileInput = el.feedbackFile;
+      if(fileInput?.files?.length){
+        const file = fileInput.files[0];
+        try{
+          const dataUrl = await fileToDataURL(file);
+          const parsed = parseDataUrl(dataUrl);
+          if(parsed?.base64Data){
+            payload.file = {
+              name: file.name,
+              type: parsed.mediaType || file.type || 'application/octet-stream',
+              data: parsed.base64Data
+            };
+          }
+        }catch(err){
+          console.error('feedback file read error', err);
+          setFeedbackStatus('無法讀取附加檔案，請重試','error');
+          return;
+        }
+      }
+      try{
+        feedbackSubmitting = true;
+        if(el.feedbackSubmit) el.feedbackSubmit.disabled = true;
+        setFeedbackStatus('送出中，請稍候…');
+        const resp = await fetch('/api/feedback', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const data = await resp.json().catch(()=>({}));
+        if(!resp.ok){
+          throw new Error(data?.error || '送出失敗，請稍後再試');
+        }
+        setFeedbackStatus('已送出，感謝您的回饋！','success');
+        if(el.feedbackMessage) el.feedbackMessage.value = '';
+        if(el.feedbackEmail) el.feedbackEmail.value = '';
+        if(el.feedbackUser) el.feedbackUser.value = '';
+        if(el.feedbackFile) el.feedbackFile.value = '';
+      }catch(err){
+        console.error('feedback submit error', err);
+        setFeedbackStatus(err.message || '送出失敗，請稍後再試','error');
+      }finally{
+        feedbackSubmitting = false;
+        if(el.feedbackSubmit) el.feedbackSubmit.disabled = false;
+      }
+    }
+
+    function setWizardStep(step){
+      const next = Math.min(Math.max(step,1), MAX_WIZARD_STEP);
+      currentWizardStep = next;
+      (el.wizardSteps || []).forEach(section=>{
+        const target = Number(section.dataset.step);
+        section.classList.toggle('active', target === next);
+      });
+      if(el.wizardStepLabel){
+        el.wizardStepLabel.textContent = WIZARD_LABELS[next] || `步驟 ${next}`;
+      }
+      if(el.wizardDots){
+        el.wizardDots.forEach(dot=>{
+          const dotStep = Number(dot.dataset.stepDot);
+          dot.classList.toggle('active', dotStep <= next);
+        });
+      }
+      if(el.wizardPrev){
+        el.wizardPrev.disabled = next === 1;
+        el.wizardPrev.style.visibility = next === 1 ? 'hidden' : 'visible';
+      }
+      if(el.wizardNext){
+        if(next === MAX_WIZARD_STEP){
+          el.wizardNext.style.display = 'none';
+        }else{
+          el.wizardNext.style.display = '';
+          el.wizardNext.textContent = WIZARD_NEXT_TEXT[next] || '前往下一步';
+        }
+      }
+      if(next >= 2){
+        renderReport(false);
+      }
+    }
+
+    function applyReportedTopic(topic){
+      if(!topic) return;
+      const context = { topicId: topic, topicTitle: topic };
+      tagPhotosWithContext(context, { force:true });
+    }
+
+    function createEmptyRatings(){
+      const ratings = {};
+      RATING_CATEGORIES.forEach(cat=>{
+        ratings[cat.key] = 0;
+      });
+      return ratings;
+    }
+
+    function ensurePhotoRatings(photo){
+      if(!photo) return createEmptyRatings();
+      if(!photo.ratings || typeof photo.ratings !== 'object'){
+        photo.ratings = createEmptyRatings();
+      }else{
+        RATING_CATEGORIES.forEach(cat=>{
+          const value = Number(photo.ratings[cat.key]);
+          photo.ratings[cat.key] = Number.isFinite(value) && value >= 1 && value <= 5 ? value : 0;
+        });
+      }
+      return photo.ratings;
+    }
+
+    function getPhotoRatingStats(photo){
+      const ratings = ensurePhotoRatings(photo);
+      const values = RATING_CATEGORIES.map(cat=>Number(ratings[cat.key]) || 0);
+      const filled = values.filter(v=>v>0);
+      const average = filled.length ? filled.reduce((sum,val)=>sum+val,0) / filled.length : 0;
+      const complete = values.length > 0 && values.every(v=>v>0);
+      return {
+        average,
+        reviewers: complete ? 1 : 0,
+        filledCount: filled.length
+      };
+    }
+
+    function formatPhotoSummary(photo){
+      const stats = getPhotoRatingStats(photo);
+      if(!stats.reviewers){
+        return '尚未評分';
+      }
+      const avgText = stats.average.toFixed(1);
+      return `累計平均評分：${avgText} / 5　｜　累積評分人數：${stats.reviewers}`;
+    }
+
+    function formatDateOnly(value){
+      if(!value) return '—';
+      const date = new Date(value);
+      if(Number.isNaN(date.getTime())){
+        return value;
+      }
+      return `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日`;
+    }
+
+    function loadGalleryHistory(){
+      try{
+        const raw = localStorage.getItem(PHOTO_HISTORY_KEY);
+        if(!raw){
+          galleryHistory = [];
+          return;
+        }
+        const data = JSON.parse(raw);
+        galleryHistory = Array.isArray(data)
+          ? data.map((entry, idx)=>{
+              const copy = ensurePhotoMeta({...entry}, `history-${idx+1}`);
+              copy.source = 'history';
+              if(!copy.id) copy.id = `hist-${idx+1}`;
+              return copy;
+            })
+          : [];
+      }catch{
+        galleryHistory = [];
+      }
+    }
+
+    function persistGalleryHistory(){
+      try{
+        const trimmed = galleryHistory.slice(-MAX_HISTORY).map(entry=>({
+          id: entry.id,
+          name: entry.name,
+          caption: entry.caption,
+          dataUrl: entry.dataUrl,
+          uploadedAt: entry.uploadedAt,
+          source: 'history',
+          topicId: entry.topicId,
+          topicTitle: entry.topicTitle,
+          discussion: entry.discussion || '',
+          lawChapter: entry.lawChapter || '',
+          lawArticle: entry.lawArticle || '',
+          lawKey: entry.lawKey || '',
+          ratings: entry.ratings || createEmptyRatings()
+        }));
+        localStorage.setItem(PHOTO_HISTORY_KEY, JSON.stringify(trimmed));
+      }catch{}
+    }
+
+    function addPhotosToHistory(list){
+      if(!Array.isArray(list) || !list.length) return;
+      let changed = false;
+      list.forEach(photo=>{
+        if(!photo?.dataUrl) return;
+        if(galleryHistory.some(item=>item.dataUrl === photo.dataUrl)) return;
+        const entry = ensurePhotoMeta({...photo}, photo.name || '歷史照片', {
+          source:'history',
+          topicId: photo.topicId,
+          topicTitle: photo.topicTitle
+        });
+        entry.source = 'history';
+        entry.id = entry.id || `hist-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+        entry.discussion = photo.discussion || '';
+        entry.lawChapter = photo.lawChapter || '';
+        entry.lawArticle = photo.lawArticle || '';
+        entry.lawKey = photo.lawKey || '';
+        entry.ratings = {...(photo.ratings || createEmptyRatings())};
+        galleryHistory.push(entry);
+        changed = true;
+      });
+      if(changed){
+        if(galleryHistory.length > MAX_HISTORY){
+          galleryHistory = galleryHistory.slice(-MAX_HISTORY);
+        }
+        persistGalleryHistory();
+      }
+    }
+
+    function getCurrentTopicContext(){
+      const topicId = currentKnowledgeEntry?.topicId || '';
+      const topicTitle = currentKnowledgeEntry?.topicTitle || el.topic?.value || '';
+      return { topicId, topicTitle };
+    }
+
+    function syncHistoryEntry(photo){
+      if(!photo?.dataUrl) return false;
+      const entry = galleryHistory.find(item=>item.dataUrl === photo.dataUrl);
+      if(!entry) return false;
+      let dirty = false;
+      if(photo.topicId && entry.topicId !== photo.topicId){ entry.topicId = photo.topicId; dirty = true; }
+      if(photo.topicTitle && entry.topicTitle !== photo.topicTitle){ entry.topicTitle = photo.topicTitle; dirty = true; }
+      ['discussion','lawChapter','lawArticle','lawKey'].forEach(key=>{
+        if(photo[key] !== undefined && entry[key] !== photo[key]){
+          entry[key] = photo[key];
+          dirty = true;
+        }
+      });
+      if(photo.ratings){
+        const serialized = JSON.stringify(photo.ratings);
+        if(JSON.stringify(entry.ratings || {}) !== serialized){
+          entry.ratings = {...photo.ratings};
+          dirty = true;
+        }
+      }
+      return dirty;
+    }
+
+    function tagPhotosWithContext(context, {force=false}={}){
+      if(!context || (!context.topicId && !context.topicTitle)){
+        renderGallery();
+        return;
+      }
+      let historyChanged = false;
+      photoStore.forEach(photo=>{
+        if(!photo) return;
+        let updated = false;
+        if(force || !photo.topicId){
+          if(context.topicId && photo.topicId !== context.topicId){
+            photo.topicId = context.topicId;
+            updated = true;
+          }
+          if(context.topicTitle && photo.topicTitle !== context.topicTitle){
+            photo.topicTitle = context.topicTitle;
+            updated = true;
+          }
+        }
+        if(updated){
+          if(syncHistoryEntry(photo)) historyChanged = true;
+        }
+      });
+      if(historyChanged) persistGalleryHistory();
+      renderGallery();
+      renderRatingList();
+    }
+
+    el.buildBtn?.addEventListener('click', ()=>renderReport(true));
+    el.printBtn?.addEventListener('click', ()=>{ if(document.activeElement) document.activeElement.blur(); window.print(); });
+    el.wordBtn?.addEventListener('click', ()=>{
+      if(document.activeElement) document.activeElement.blur();
+      exportWordDocument();
+    });
+    el.aiDetectBtn?.addEventListener('click', runAiDetection);
+
+    el.clearBtn?.addEventListener('click', ()=>{
+      if(!confirm('確定清空目前所有欄位與照片？')) return;
+      Object.values(el).forEach(v=>{
+        if(v && v.tagName==='INPUT' && v.type!=='file') v.value='';
+        if(v && v.tagName==='TEXTAREA') v.value='';
+      if(v && v.tagName==='SELECT') v.selectedIndex=0;
+      });
+      photoStore = [];
+      topicLocked = false;
+      descriptionLocked = false;
+      userInputTopic = '';
+      userInputDescription = '';
+      renderThumbs();
+      autosave(true);
+      localStorage.removeItem(LS_KEY);
+      renderReport(false);
+      renderGallery();
+    });
+
+    el.importJsonBtn?.addEventListener('click', ()=>{
+      if(el.jsonFile) el.jsonFile.value='';
+      el.jsonFile?.click();
+    });
+    el.jsonFile?.addEventListener('change', async (e)=>{
+      const file = e.target.files?.[0];
+      if(!file) return;
+      try{
+        const text = await file.text();
+        const data = JSON.parse(text);
+        fillForm(data);
+        renderThumbs();
+        renderReport(false);
+        autosave();
+        alert('已匯入。請按「一鍵生成報告」更新預覽。');
+      }catch(err){
+        alert('匯入失敗：' + err.message);
+      }
+    });
+
+    const LS_KEY = 'safety_report_draft_v1';
+    const LS_PREF_KEY = 'safety_report_save_pref';
+
+    try{
+      localStorage.removeItem(LS_KEY);
+      localStorage.setItem(LS_PREF_KEY, '0');
+      el.saveLocal.checked = false;
+    }catch{}
+
+    el.saveLocal?.addEventListener('change', ()=>{
+      if(el.saveLocal.checked){
+        localStorage.setItem(LS_PREF_KEY, '1');
+        autosave();
+      }else{
+        localStorage.setItem(LS_PREF_KEY, '0');
+        localStorage.removeItem(LS_KEY);
+      }
+    });
+
+    el.gallerySearch?.addEventListener('input', ()=>renderGallery());
+    el.galleryFilter?.addEventListener('change', ()=>renderGallery());
+    el.gallerySource?.addEventListener('change', ()=>renderGallery());
+    el.gallerySort?.addEventListener('change', ()=>renderGallery());
+
+    function buildPhotoDataset(){
+      const map = new Map();
+      const push = (photo, source)=>{
+        if(!photo || !photo.dataUrl) return;
+        const key = photo.dataUrl;
+        if(map.has(key)) return;
+        map.set(key, { photo, source });
+      };
+      photoStore.forEach(photo=>push(photo,'current'));
+      galleryHistory.forEach(photo=>push(photo,'history'));
+      return Array.from(map.values());
+    }
+
+    function updatePhotoRating(photo, category, value){
+      if(!photo || !category) return;
+      ensurePhotoRatings(photo);
+      const current = Number(photo.ratings[category]) || 0;
+      const nextValue = current === value ? 0 : value;
+      photo.ratings[category] = nextValue;
+      if(photo.source === 'history'){
+        const idx = galleryHistory.findIndex(item=>item.dataUrl === photo.dataUrl);
+        if(idx>=0){
+          galleryHistory[idx].ratings = {...photo.ratings};
+          persistGalleryHistory();
+        }
+      }else{
+        syncHistoryEntry(photo);
+        persistGalleryHistory();
+      }
+      autosave();
+      renderRatingList();
+      renderGallery();
+      submitRatingRecord(photo);
+    }
+
+    function removePhotoEntry(photo){
+      if(!photo) return;
+      if(photo.source === 'history'){
+        galleryHistory = galleryHistory.filter(item=>item.dataUrl !== photo.dataUrl);
+        persistGalleryHistory();
+      }else{
+        const idx = photoStore.indexOf(photo);
+        if(idx>=0){
+          photoStore.splice(idx,1);
+          renderThumbs();
+        }
+      }
+      renderGallery();
+      renderRatingList();
+      autosave();
+    }
+
+    async function submitRatingRecord(photo){
+      if(!photo?.id || !photo.ratings) return;
+      const payload = {
+        photoId: photo.id,
+        ratings: photo.ratings,
+        topicTitle: photo.topicTitle || '',
+        description: photo.caption || '',
+        discussion: photo.discussion || '',
+        source: photo.source || 'current',
+        uploadedAt: photo.uploadedAt || '',
+        fileName: photo.name || '',
+        stats: getPhotoRatingStats(photo)
+      };
+      try{
+        await fetch('/api/ratings',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify(payload)
+        });
+      }catch(err){
+        console.warn('評分紀錄上傳失敗', err);
+      }
+    }
+
+    function renderRatingList(){
+      if(!el.ratingList || !el.ratingEmpty) return;
+      const dataset = buildPhotoDataset();
+      const query = (el.ratingSearch?.value || '').trim().toLowerCase();
+      const sourceFilter = el.ratingSource?.value || 'all';
+      const categoryFilter = el.ratingFilter?.value || 'all';
+      const sort = el.ratingSort?.value || 'latest';
+
+      let filtered = dataset.filter(({photo, source})=>{
+        if(sourceFilter === 'current' && source !== 'current') return false;
+        if(sourceFilter === 'history' && source !== 'history') return false;
+        if(categoryFilter === 'untagged' && (photo.topicId || photo.topicTitle)) return false;
+        if(query){
+          const text = `${photo.name || ''} ${photo.caption || ''} ${photo.topicTitle || ''} ${photo.topicId || ''}`.toLowerCase();
+          if(!text.includes(query)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a,b)=>{
+        if(sort === 'name'){
+          return (a.photo.name || '').localeCompare(b.photo.name || '');
+        }
+        const ta = new Date(a.photo.uploadedAt || 0).getTime();
+        const tb = new Date(b.photo.uploadedAt || 0).getTime();
+        return tb - ta;
+      });
+
+      const contextDiscussion = (el.description?.value || '').trim();
+      const contextLawChapter = (el.lawChapter?.value || '').trim();
+      const contextLawArticle = (el.lawArticle?.value || '').trim();
+      const contextLawKey = (el.lawKey?.value || '').trim();
+
+      if(!filtered.length){
+        el.ratingList.innerHTML = '';
+        el.ratingEmpty.style.display = 'block';
+        return;
+      }
+      el.ratingEmpty.style.display = 'none';
+      el.ratingList.innerHTML = '';
+
+      filtered.forEach(({photo, source})=>{
+        ensurePhotoRatings(photo);
+        const stats = getPhotoRatingStats(photo);
+        const discussionText = photo.discussion?.trim() || photo.caption?.trim() || contextDiscussion || '尚未填寫';
+        const lawChapter = (photo.lawChapter || contextLawChapter || '').trim();
+        const lawArticle = (photo.lawArticle || contextLawArticle || '').trim();
+        const lawKey = (photo.lawKey || contextLawKey || '').trim();
+        const lawLine = [lawChapter, lawArticle].filter(Boolean).join('　');
+        const lawDetail = lawKey || '—';
+        const card = document.createElement('div');
+        card.className = 'rating-card';
+        const title = photo.name || photo.caption?.trim() || '未命名照片';
+        const avgText = stats.reviewers ? `${stats.average.toFixed(1)} / 5` : '尚未評分';
+        const reviewersText = stats.reviewers ? `${stats.reviewers}` : '尚未完成四項評分';
+        card.innerHTML = `
+          <div class="rating-thumb">
+            <img src="${photo.dataUrl}" alt="${escapeHtml(photo.name || 'photo')}" />
+          </div>
+          <div class="rating-main">
+            <div class="rating-info">
+              <div class="rating-title">${escapeHtml(title)}</div>
+              <div class="rating-topic">主題：${escapeHtml(photo.topicTitle || '—')}</div>
+              <div class="rating-categories"></div>
+              <div class="rating-average">平均評分：${avgText}</div>
+              <div class="rating-summary">
+                <div>累計平均評分：${avgText}</div>
+                <div>累積評分人數：${reviewersText}</div>
+              </div>
+              <div class="rating-actions">
+                <button type="button" class="remove-photo">${source === 'history' ? '移除歷史照片' : '移除目前照片'}</button>
+              </div>
+            </div>
+            <div class="rating-case">
+              <div class="rating-case-section">
+                <div class="rating-case-title">討論事項／觀察重點</div>
+                <div class="rating-case-body">${escapeHtml(discussionText)}</div>
+              </div>
+              <div class="rating-case-section">
+                <div class="rating-case-title">違反法規</div>
+                <div class="rating-case-body">
+                  ${lawLine ? `<div>${escapeHtml(lawLine)}</div>` : ''}
+                  <div>${escapeHtml(lawDetail)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        const img = card.querySelector('img');
+        if(img){
+          img.classList.add('previewable-img');
+          img.title = '點擊放大檢視';
+          img.addEventListener('click', ()=>openPhotoPreview(photo));
+        }
+        const categoriesBox = card.querySelector('.rating-categories');
+        RATING_CATEGORIES.forEach(cat=>{
+          const row = document.createElement('div');
+          row.className = 'rating-stars-row';
+          const label = document.createElement('div');
+          label.className = 'rating-category-label';
+          label.textContent = cat.label;
+          const stars = document.createElement('div');
+          stars.className = 'rating-stars';
+          for(let i=1;i<=5;i++){
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.innerHTML = '&#9733;';
+            if(photo.ratings[cat.key] >= i){
+              btn.classList.add('filled');
+            }
+            btn.addEventListener('click', ()=>updatePhotoRating(photo, cat.key, i));
+            stars.appendChild(btn);
+          }
+          const note = document.createElement('span');
+          note.className = 'rating-note';
+          note.textContent = photo.ratings[cat.key] ? `${photo.ratings[cat.key]}/5` : '未評分';
+          row.appendChild(label);
+          row.appendChild(stars);
+          row.appendChild(note);
+          categoriesBox?.appendChild(row);
+        });
+        const removeBtn = card.querySelector('.remove-photo');
+        if(removeBtn){
+          removeBtn.textContent = source === 'history' ? '移除歷史照片' : '移除目前照片';
+          removeBtn.addEventListener('click', ()=>removePhotoEntry(photo));
+        }
+        el.ratingList.appendChild(card);
+      });
+    }
+
+    el.ratingSearch?.addEventListener('input', ()=>renderRatingList());
+    el.ratingSource?.addEventListener('change', ()=>renderRatingList());
+    el.ratingFilter?.addEventListener('change', ()=>renderRatingList());
+    el.ratingSort?.addEventListener('change', ()=>renderRatingList());
+
+    function renderReport(shouldScroll=true){
+      if(!el.r.projectName) return;
+      const data = gather();
+      const hasDiscussion = !!data.description;
+      const lawChapter = (data.lawChapter || '').trim();
+      const lawArticle = (data.lawArticle || '').trim();
+      const lawKey = (data.lawKey || '').trim();
+      if(photoStore.length){
+        photoStore.forEach(photo=>{
+          if(hasDiscussion) photo.discussion = data.description;
+          if(lawChapter) photo.lawChapter = lawChapter;
+          if(lawArticle) photo.lawArticle = lawArticle;
+          if(lawKey) photo.lawKey = lawKey;
+          syncHistoryEntry(photo);
+        });
+        persistGalleryHistory();
+      }
+      el.r.projectName.textContent = data.projectName || '—';
+      el.r.siteLocation.textContent = data.siteLocation || '—';
+      el.r.auditDate.textContent = data.auditDate || '—';
+      el.r.auditor.textContent = data.auditor || '—';
+      el.r.topic.textContent = data.topic || '—';
+      el.r.description.textContent = data.description || '—';
+      el.r.severity.textContent = data.severity || '一般';
+      el.r.lawChapter.textContent = data.lawChapter || '—';
+      el.r.lawArticle.textContent = data.lawArticle || '';
+      el.r.lawKey.textContent = data.lawKey || '—';
+      const suggestionDisplay = formatSuggestionDisplay(data.suggestion || '—');
+      if(suggestionDisplay.type === 'html'){
+        el.r.suggestion.innerHTML = suggestionDisplay.value;
+      }else{
+        el.r.suggestion.textContent = suggestionDisplay.value;
+      }
+      latestReportData = {
+        ...data,
+        suggestionFormatted: suggestionDisplay
+      };
+      el.r.due.textContent = '';
+      el.r.penalty.textContent = '';
+      el.r.photos.innerHTML='';
+      (data.photos||[]).forEach(p=>{
+        const container = document.createElement('div');
+        const img = document.createElement('img');
+        img.src = p.dataUrl;
+        img.alt = '';
+        img.className = 'previewable-img';
+        img.title = '點擊放大檢視';
+        img.addEventListener('click', ()=>openPhotoPreview(p));
+        const caption = document.createElement('div');
+        caption.style.fontSize = '12px';
+        caption.style.color = '#374151';
+        caption.style.marginTop = '2px';
+        caption.textContent = p.caption || '';
+        container.appendChild(img);
+        container.appendChild(caption);
+        el.r.photos.appendChild(container);
+      });
+      if(shouldScroll){
+        el.r.projectName?.closest('.panel')?.scrollIntoView({behavior:'smooth'});
+      }
+      applyReportedTopic(data.topic);
+      if(el.saveLocal?.checked){
+        autosave();
+      }
+    }
+
+    function formatGalleryTimestamp(ts){
+      if(!ts) return '—';
+      const date = new Date(ts);
+      if(Number.isNaN(date.getTime())) return '—';
+      const pad = (n)=>String(n).padStart(2,'0');
+      return `${date.getFullYear()}/${pad(date.getMonth()+1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function matchTopicKeyword(query){
+      if(!query) return null;
+      const q = query.toLowerCase();
+      for(const entry of TOPIC_KEYWORDS){
+        if(entry.keywords.some(kw=> q.includes(kw))){
+          return entry.topic;
+        }
+      }
+      return null;
+    }
+
+        function renderGallery(){
+      if(!el.galleryGrid || !el.galleryEmpty) return;
+      const query = (el.gallerySearch?.value || '').trim().toLowerCase();
+      const hasQuery = !!query;
+      const forcedTopic = matchTopicKeyword(query);
+      const filter = el.galleryFilter?.value || 'all';
+      const sourceFilter = el.gallerySource?.value || 'all';
+      const sort = el.gallerySort?.value || 'latest';
+      const dataset = [
+        ...galleryHistory.map(entry=>ensurePhotoMeta(entry, entry.name || '歷史照片', { source:'history' })),
+        ...photoStore.map((photo, idx)=>{
+          const enriched = ensurePhotoMeta(photo, `photo-${idx+1}`);
+          enriched.source = 'current';
+          return enriched;
+        })
+      ];
+      const idleState = sourceFilter === 'all' && !hasQuery && !forcedTopic;
+      if(idleState){
+        if(el.galleryGrid){
+          el.galleryGrid.innerHTML = '';
+          el.galleryGrid.style.display = 'none';
+        }
+        if(el.galleryEmpty){
+          el.galleryEmpty.textContent = '請輸入關鍵字或選擇特定來源以顯示照片。';
+          el.galleryEmpty.style.display = 'block';
+        }
+        if(el.galleryCount) el.galleryCount.textContent = '0';
+        if(el.galleryLatest) el.galleryLatest.textContent = '—';
+        return;
+      }
+      let filtered = dataset.filter(photo=>{
+        const text = `${photo.name || ''} ${photo.caption || ''}`.toLowerCase();
+        const topicText = `${photo.topicTitle || ''} ${photo.topicId || ''}`.toLowerCase();
+        let matchesQuery = !query || text.includes(query) || topicText.includes(query);
+        if(forcedTopic){
+          matchesQuery = (photo.source === 'history') && (photo.topicTitle?.includes(forcedTopic) || photo.topicId?.includes(forcedTopic));
+        }
+        if(!matchesQuery) return false;
+        if(filter === 'untagged' && photo.category) return false;
+        if(sourceFilter === 'current' && photo.source === 'history') return false;
+        if(sourceFilter === 'history' && photo.source !== 'history') return false;
+        if(!forcedTopic && sourceFilter === 'all' && !hasQuery && photo.source === 'history') return false;
+        return true;
+      });
+      filtered.sort((a,b)=>{
+        if(sort === 'name'){
+          return (a.name || '').localeCompare(b.name || '');
+        }
+        const ta = new Date(a.uploadedAt || 0).getTime();
+        const tb = new Date(b.uploadedAt || 0).getTime();
+        return tb - ta;
+      });
+      const newest = filtered[0] || null;
+      if(el.galleryCount) el.galleryCount.textContent = filtered.length;
+      if(el.galleryHistoryCount) el.galleryHistoryCount.textContent = galleryHistory.length;
+      if(el.galleryLatest){
+        el.galleryLatest.textContent = newest ? formatGalleryTimestamp(newest.uploadedAt) : '—';
+      }
+      if(!filtered.length){
+        el.galleryGrid.innerHTML = '';
+        el.galleryGrid.style.display = 'none';
+        if(el.galleryEmpty){
+          el.galleryEmpty.textContent = '尚未找到符合條件的照片。';
+          el.galleryEmpty.style.display = 'block';
+        }
+        return;
+      }
+      el.galleryEmpty.style.display = 'none';
+      el.galleryGrid.style.display = 'grid';
+      el.galleryGrid.innerHTML = '';
+      const historySections = new Set();
+      filtered.forEach((photo, idx)=>{
+        if(photo.source === 'history'){
+          const sectionLabel = photo.topicTitle || photo.topicId || '未分類主題';
+          if(!historySections.has(sectionLabel)){
+            historySections.add(sectionLabel);
+            const sectionTitle = document.createElement('div');
+            sectionTitle.className = 'gallery-section-title';
+            sectionTitle.textContent = `歷史圖片｜${sectionLabel}`;
+            el.galleryGrid.appendChild(sectionTitle);
+          }
+        }
+        ensurePhotoRatings(photo);
+        const card = document.createElement('div');
+        card.className = 'gallery-card';
+        const title = photo.caption?.trim() || photo.name || `照片 ${idx+1}`;
+        card.innerHTML = `
+          <div class="gallery-thumb">
+            <span class="gallery-tag ${photo.source === 'history' ? 'history' : ''}">${photo.source === 'history' ? '歷史照片' : '目前草稿'}</span>
+            <img src="${photo.dataUrl}" alt="${escapeHtml(photo.name || `photo-${idx+1}`)}"/>
+          </div>
+          <div class="gallery-meta">
+            <div class="gallery-name">${escapeHtml(title)}</div>
+            <div class="gallery-meta-row">
+              <span>${formatGalleryTimestamp(photo.uploadedAt)}</span>
+              <span>${escapeHtml(photo.name || '')}</span>
+            </div>
+            ${photo.topicTitle ? `<div class="gallery-meta-row"><span>${escapeHtml(photo.topicTitle)}</span><span>${escapeHtml(photo.topicId || '')}</span></div>` : ''}
+            <div class="gallery-meta-row rating-summary">${escapeHtml(formatPhotoSummary(photo))}</div>
+          </div>
+        `;
+        const galleryImg = card.querySelector('img');
+        if(galleryImg){
+          galleryImg.classList.add('previewable-img');
+          galleryImg.title = '點擊放大檢視';
+          galleryImg.addEventListener('click', ()=>openPhotoPreview(photo));
+        }
+        el.galleryGrid.appendChild(card);
+      });
+    }
+
+    function gather(){
+      const lawsData = [];
+      if(el.lawChapter || el.lawArticle || el.lawKey){
+        const chapter = el.lawChapter?.value || '';
+        const article = el.lawArticle?.value || '';
+        const key = el.lawKey?.value || '';
+        if(chapter || article || key){
+          lawsData.push({ chapter, article, key });
+        }
+      }
+      return {
+        projectName: el.projectName?.value.trim() || '',
+        siteLocation: el.siteLocation?.value.trim() || '',
+        auditDate: el.auditDate?.value || '',
+        auditor: el.auditor?.value.trim() || '',
+        topic: el.topic?.value.trim() || '',
+        description: el.description?.value.trim() || '',
+        severity: el.severity?.value || '一般',
+        lawChapter: el.lawChapter?.value.trim() || '',
+        lawArticle: el.lawArticle?.value.trim() || '',
+        lawKey: el.lawKey?.value.trim() || '',
+        suggestion: el.suggestion?.value.trim() || '',
+        laws: lawsData,
+        photos: photoStore
+      };
+    }
+
+    function fillForm(d){
+      if(!d) return;
+      if(el.projectName) el.projectName.value = d.projectName||'';
+      if(el.siteLocation) el.siteLocation.value = d.siteLocation||'';
+      if(el.auditDate) el.auditDate.value = d.auditDate||'';
+      if(el.auditor) el.auditor.value = d.auditor||'';
+      if(el.topic) el.topic.value = d.topic||'';
+      if(el.description) el.description.value = d.description||'';
+      if(el.severity) el.severity.value = d.severity||'一般';
+      if(el.lawChapter) el.lawChapter.value = d.lawChapter||'';
+      if(el.lawArticle) el.lawArticle.value = d.lawArticle||'';
+      if(el.lawKey) el.lawKey.value = d.lawKey||'';
+      if(el.suggestion) el.suggestion.value = d.suggestion||'';
+      photoStore = Array.isArray(d.photos)
+        ? d.photos.map((p, idx)=>ensurePhotoMeta({...p}, `photo-${idx+1}`, {topicId:p.topicId, topicTitle:p.topicTitle}))
+        : [];
+      addPhotosToHistory(photoStore);
+      renderGallery();
+      userInputTopic = el.topic?.value || '';
+      userInputDescription = el.description?.value || '';
+      topicLocked = !!(userInputTopic.trim());
+      descriptionLocked = !!(userInputDescription.trim());
+    }
+
+    function autosave(clear=false){
+      if(!el.saveLocal?.checked) return;
+      if(clear){ localStorage.removeItem(LS_KEY); return; }
+      try{
+        localStorage.setItem(LS_KEY, JSON.stringify(gather()));
+      }catch{}
+    }
+
+
+    function loadKnowledge(){
+      fetch(KNOWLEDGE_URL,{cache:'no-cache'})
+        .then(resp=>{
+          if(!resp.ok) throw new Error(resp.statusText);
+          return resp.json();
+        })
+        .then(data=>{
+          knowledgeTopics = Array.isArray(data)?data:[];
+          knowledgeEntries = [];
+          knowledgeTopics.forEach(topic=>{
+            const topicTitle = topic.title || topic.id || '未命名主題';
+            const entries = Array.isArray(topic.entries)?topic.entries:[]; 
+            entries.forEach((entry, idx)=>{
+              knowledgeEntries.push({
+                id: `${topic.id || topicTitle}-${idx+1}`,
+                topicId: topic.id || topicTitle,
+                topicTitle,
+                index: idx+1,
+                description: entry.description || '',
+                laws: Array.isArray(entry.laws)?entry.laws:[],
+                images: Array.isArray(entry.images)?entry.images:[]
+              });
+            });
+          });
+          prepareKnowledgeImageFeatures();
+          rebuildLawDatabase();
+          if(knowledgeEntries.length){
+            const hasContext = photoStore.length ||
+              (el.topic && el.topic.value.trim()) ||
+              (el.description && el.description.value.trim());
+            if(hasContext){
+              autoSelectKnowledgeCase(true);
+              if(photoStore.length){
+                scheduleAiDetection();
+              }
+            }
+          }else{
+            currentKnowledgeEntry=null;
+          }
+        })
+        .catch(err=>{
+          console.error('Knowledge load error:', err);
+          LAW_DB = [...DEFAULT_LAW_DB];
+        });
+    }
+
+    function rebuildLawDatabase(){
+      const unique = new Map();
+      knowledgeEntries.forEach(entry=>{
+        entry.laws.forEach(law=>{
+          if(!law) return;
+          const chapterParts = [];
+          if(law.title) chapterParts.push(law.title);
+          if(law.chapter) chapterParts.push(law.chapter);
+          if(law.section) chapterParts.push(law.section);
+          const chapter = chapterParts.join(' ');
+          const article = law.article || '';
+          const key = law.text || law.raw || '';
+          const dedupeKey = `${chapter}|${article}|${key}`;
+          if(!unique.has(dedupeKey)){
+            unique.set(dedupeKey,{title:law.title||'',chapter,article,key,raw:law.raw||'',section:law.section||''});
+          }
+        });
+      });
+      LAW_DB = unique.size?Array.from(unique.values()):[...DEFAULT_LAW_DB];
+      updateLawDatalists();
+    }
+
+    function applyKnowledgeCase(entry=currentKnowledgeEntry){
+      if(!entry){
+        alert('尚未載入知識庫案例。');
+        return;
+      }
+      isApplyingCase = true;
+      try{
+        currentKnowledgeEntry = entry;
+        const topicContext = getCurrentTopicContext();
+        const topicLabel = entry.topicTitle || entry.topicId || '知識庫案例';
+        if(el.topic && !topicLocked){
+          el.topic.value = topicLabel;
+          userInputTopic = topicLabel;
+        }
+        if(topicLocked){
+          userInputTopic = el.topic?.value || userInputTopic;
+        }
+        const desc = (entry.description || '').replace(/^說明：?/, '').trim();
+        if(el.description && !descriptionLocked){
+          el.description.value = desc;
+          userInputDescription = desc;
+        }
+        if(descriptionLocked){
+          userInputDescription = el.description?.value || userInputDescription;
+        }
+        if(el.lawChapter) el.lawChapter.value = '';
+        if(el.lawArticle) el.lawArticle.value = '';
+        if(el.lawKey) el.lawKey.value = '';
+        if(entry.laws && entry.laws.length){
+          const primaryLaw = entry.laws[0];
+          const chapter = [primaryLaw.title, primaryLaw.chapter, primaryLaw.section].filter(Boolean).join(' ');
+          if(el.lawChapter) el.lawChapter.value = chapter;
+          if(el.lawArticle) el.lawArticle.value = primaryLaw.article || '';
+          if(el.lawKey) el.lawKey.value = primaryLaw.text || primaryLaw.raw || '';
+        }
+        const suggestions = buildSuggestionsFromLaws(entry.laws);
+        if(el.suggestion) el.suggestion.value = suggestions || '';
+        if(el.severity) el.severity.value = '一般';
+        const topicText = (entry.topicTitle || '').toLowerCase();
+        if(topicText.includes('墜落') || (entry.laws || []).some(law=>String(law.chapter||'').includes('墜落'))){
+          el.severity.value = '重大';
+        }
+        tagPhotosWithContext(topicContext);
+        autosave();
+        renderReport(false);
+        userInputTopic = el.topic?.value || '';
+        userInputDescription = el.description?.value || '';
+      }finally{
+        isApplyingCase = false;
+      }
+    }
+
+    function normalizeSeverity(value){
+      const str = String(value || '').replace(/\s+/g,'').toLowerCase();
+      if(!str) return '一般';
+      if(str.includes('危') || str.includes('life') || str.includes('critical')) return '危及生命';
+      if(str.includes('重') || str.includes('major') || str.includes('high')) return '重大';
+      return '一般';
+    }
+
+    function buildSuggestionsFromLaws(laws){
+      if(!Array.isArray(laws) || !laws.length) return '';
+      return laws.map(law=>{
+        const refParts = [law.title, law.chapter, law.section, law.article].filter(Boolean).join(' ');
+        const ref = refParts || '相關法規';
+        const detail = law.key || law.text || law.raw || '';
+        return `依據${ref}，請依規定改善：${detail}`;
+      }).join('\n');
+    }
+
+    function scheduleAutoSelect(){
+      if(isApplyingCase || !knowledgeEntries.length) return;
+      clearTimeout(autoSelectTimer);
+      autoSelectTimer = setTimeout(()=>{
+        autoSelectKnowledgeCase(false).catch(err=>console.error('autoSelect error', err));
+      }, 250);
+    }
+
+    if(el.topic){
+      el.topic.addEventListener('input', ()=>{
+        if(isApplyingCase) return;
+        const val = el.topic.value || '';
+        userInputTopic = val;
+        topicLocked = val.trim().length > 0;
+        scheduleAutoSelect();
+      });
+    }
+    if(el.description){
+      el.description.addEventListener('input', ()=>{
+        if(isApplyingCase) return;
+        const val = el.description.value || '';
+        userInputDescription = val;
+        descriptionLocked = val.trim().length > 0;
+        scheduleAutoSelect();
+      });
+    }
+
+    function formatRatingValue(value){
+      const num = Number(value);
+      if(!Number.isFinite(num) || num <= 0) return 0;
+      return Math.min(Math.max(Math.round(num), 1), 5);
+    }
+
+    async function autoSelectKnowledgeCase(force=false){
+      if(!knowledgeEntries.length) return;
+      if(!force && !hasUserContext()) return;
+      let bestEntry = knowledgeEntries[0];
+
+      if(photoFeature){
+        let bestDist = Infinity;
+        knowledgeEntries.forEach(entry=>{
+          const info = knowledgeImageFeatures.get(entry.id);
+          if(!info || !info.length) return;
+          const dist = Math.min(...info.map(it=>compareFeatures(photoFeature, it.feature)));
+          if(dist < bestDist){
+            bestDist = dist;
+            bestEntry = entry;
+          }
+        });
+        if(bestDist !== Infinity){
+          if(!force && currentKnowledgeEntry === bestEntry) return;
+          applyKnowledgeCase(bestEntry);
+          return;
+        }
+      }
+
+      const queryTopic = (userInputTopic || '').trim();
+      const queryDesc = (userInputDescription || '').trim();
+      const fallbackTopic = el.topic?.value.trim() || '';
+      const fallbackDesc = el.description?.value.trim() || '';
+      const topic = queryTopic || fallbackTopic;
+      const desc = queryDesc || fallbackDesc;
+      const query = `${topic} ${desc}`.trim();
+      if(query){
+        const tokens = extractTokens(query);
+        let bestScore = -Infinity;
+        knowledgeEntries.forEach(entry=>{
+          const score = scoreEntry(entry, tokens, query);
+          if(score > bestScore){
+            bestScore = score;
+            bestEntry = entry;
+          }
+        });
+      }
+      if(!force && currentKnowledgeEntry === bestEntry) return;
+      applyKnowledgeCase(bestEntry);
+    }
+
+    function extractTokens(text){
+      const cleaned = (text||'').replace(/[\s]+/g,' ').trim();
+      const tokens = cleaned.split(/[\s,，。！？；：、;:()（）「」『』《》<>\-\[\]\{\}\/\\]+/)
+        .map(t=>t.trim()).filter(t=>t.length>=2);
+      const uniqueTokens = [];
+      tokens.forEach(tok=>{ if(tok && !uniqueTokens.includes(tok)) uniqueTokens.push(tok); });
+      if(uniqueTokens.length) return uniqueTokens.slice(0, 30);
+      const compact = cleaned.replace(/[\s,，。！？；：、;:()（）「」『』《》<>\-\[\]\{\}\/\\]+/g,'');
+      const bigrams = [];
+      for(let i=0;i<compact.length-1;i++){
+        const gram = compact.slice(i,i+2);
+        if(!bigrams.includes(gram)) bigrams.push(gram);
+        if(bigrams.length>=20) break;
+      }
+      return bigrams;
+    }
+
+    function scoreEntry(entry, tokens, query){
+      const corpus = buildEntryCorpus(entry);
+      if(!corpus) return 0;
+      const queryLower = query.toLowerCase();
+      let score = 0;
+      tokens.forEach(token=>{
+        const lower = token.toLowerCase();
+        if(!lower) return;
+        const occurrences = corpus.split(lower).length - 1;
+        if(occurrences > 0){
+          score += occurrences * Math.max(1, lower.length);
+        }
+      });
+      if(entry.topicTitle && queryLower.includes(entry.topicTitle.toLowerCase())) score += 8;
+      if(entry.description && queryLower.includes(entry.description.slice(0, Math.min(10, entry.description.length)).toLowerCase())) score += 4;
+      if(corpus.includes(queryLower) && queryLower.length>=4) score += queryLower.length;
+      return score;
+    }
+
+    function buildEntryCorpus(entry){
+      const parts = [entry.topicTitle || '', entry.description || ''];
+      if(Array.isArray(entry.laws)){
+        entry.laws.forEach(law=>{
+          parts.push(law.title || '', law.chapter || '', law.section || '', law.article || '', law.text || '', law.raw || '');
+        });
+      }
+      return parts.join(' ').toLowerCase();
+    }
+
+    function formatSuggestionDisplay(text){
+      const str = String(text || '').trim();
+      if(!str) return { type:'text', value:'—' };
+      const items = str.split(/\n+/).map(line=>line.trim()).filter(Boolean);
+      if(!items.length){
+        return { type:'text', value:str };
+      }
+      const normalized = items.map(line=>{
+        const cleaned = line.replace(/^(?:[-•]\s*|\d+\.\s*)/, '').trim();
+        return cleaned || line;
+      }).filter(item=>item.length);
+      if(normalized.length <= 1){
+        return { type:'text', value: normalized[0] || str };
+      }
+      const html = normalized.map(item=>`<li>${escapeHtml(item)}</li>`).join('');
+      return { type:'html', value:`<ol>${html}</ol>` };
+    }
+
+    function exportWordDocument(){
+      renderReport(false);
+      const data = latestReportData || gather();
+      const html = buildWordHtml(data);
+      const blob = new Blob(['\ufeff', html], { type:'application/msword' });
+      const url = URL.createObjectURL(blob);
+      const filenameBase = sanitizeFilename(data.projectName || '工地安全缺失報告');
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${filenameBase}.doc`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(()=>URL.revokeObjectURL(url), 0);
+    }
+
+    function buildWordHtml(data){
+      const esc = escapeHtml;
+      const lawLine = [data.lawChapter || '', data.lawArticle || ''].filter(Boolean).join(' ');
+      const suggestionBlock = data?.suggestionFormatted?.type === 'html'
+        ? data.suggestionFormatted.value
+        : `<p>${esc(data?.suggestionFormatted?.value || data.suggestion || '—')}</p>`;
+      const photosHtml = Array.isArray(data.photos) && data.photos.length
+        ? data.photos.map((p, idx)=>{
+            const caption = p.caption ? `－${esc(p.caption)}` : '';
+            return `<div class="photo">
+              <div class="photo-caption">照片 ${idx+1}${caption}</div>
+              <img src="${p.dataUrl}" alt="photo-${idx+1}" />
+            </div>`;
+          }).join('')
+        : '<p>尚未上傳照片</p>';
+      return `<!DOCTYPE html>
+  <html>
+    <head>
+      <meta charset="utf-8" />
+      <title>工地安全缺失報告</title>
+      <style>
+        body{font-family:'Microsoft JhengHei','PingFang TC',sans-serif;margin:40px;line-height:1.6;color:#111827;}
+        h1{font-size:24px;text-align:center;margin-bottom:24px;}
+        table.meta{width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px;}
+        table.meta th,table.meta td{border:1px solid #cbd5f5;padding:8px;text-align:left;}
+        table.meta th{background:#e2e8f0;width:18%;}
+        .section{margin-bottom:20px;}
+        .section h2{font-size:16px;margin:0 0 6px;}
+        .badge{display:inline-block;border-radius:999px;background:#e0edff;color:#1d4ed8;padding:2px 10px;font-size:12px;margin-right:8px;}
+        .photos img{max-width:100%;height:auto;border:1px solid #cbd5f5;padding:4px;border-radius:6px;background:#fff;}
+        .photo{margin-bottom:16px;}
+        .photo-caption{font-size:13px;margin-bottom:4px;color:#475569;}
+        .signatures{display:flex;gap:12px;flex-wrap:wrap;}
+        .signatures div{flex:1;border:1px dashed #cbd5f5;padding:18px;text-align:center;font-size:13px;}
+      </style>
+    </head>
+    <body>
+      <h1>工地安全缺失報告</h1>
+      <table class="meta">
+        <tr>
+          <th>專案名稱</th><td>${esc(data.projectName || '—')}</td>
+          <th>工地/場址</th><td>${esc(data.siteLocation || '—')}</td>
+        </tr>
+        <tr>
+          <th>稽核日期</th><td>${esc(data.auditDate || '—')}</td>
+          <th>稽核人</th><td>${esc(data.auditor || '—')}</td>
+        </tr>
+      </table>
+      <div class="section">
+        <h2>討論事項／觀察重點</h2>
+        <div><span class="badge">${esc(data.severity || '一般')}</span>主題：${esc(data.topic || '—')}</div>
+        <p>${esc(data.description || '—')}</p>
+      </div>
+      <div class="section">
+        <h2>違反法規</h2>
+        <p>${lawLine ? esc(lawLine) : '—'}</p>
+        <p>${esc(data.lawKey || '—')}</p>
+      </div>
+      <div class="section">
+        <h2>結論與改善建議</h2>
+        ${suggestionBlock}
+        <p>建議限期：${esc(data.due || '—')}　擬開罰金額：${esc(data.penalty || '—')}</p>
+      </div>
+      <div class="section photos">
+        <h2>現場照片</h2>
+        ${photosHtml}
+      </div>
+      <div class="section">
+        <h2>簽核</h2>
+        <div class="signatures">
+          <div>承攬商代表簽章</div>
+          <div>監造單位簽章</div>
+          <div>業主/工地主任簽章</div>
+        </div>
+      </div>
+    </body>
+  </html>`;
+    }
+
+    function sanitizeFilename(name){
+      return (name || 'report').replace(/[\\\\\\/\\?%\\*:|"<>]/g,'_').slice(0,60) || 'report';
+    }
+
+    function rankCandidates(seedEntry=null){
+      const baseEntries = [...knowledgeEntries];
+      const distanceMap = new Map();
+      if(photoFeature){
+        baseEntries.forEach(entry=>{
+          const features = knowledgeImageFeatures.get(entry.id) || [];
+          const dist = features.length ? Math.min(...features.map(it=>compareFeatures(photoFeature, it.feature))) : Infinity;
+          distanceMap.set(entry.id, dist);
+        });
+      }
+      const imageSorted = photoFeature ? [...baseEntries].sort((a,b)=>{
+        const da = distanceMap.get(a.id);
+        const db = distanceMap.get(b.id);
+        return (da ?? Infinity) - (db ?? Infinity);
+      }) : baseEntries;
+      const query = `${(userInputTopic || el.topic?.value || '').trim()} ${(userInputDescription || el.description?.value || '').trim()}`.trim();
+      const tokens = query ? extractTokens(query) : [];
+      const scored = imageSorted.map((entry, idx)=>{
+        let score = 0;
+        const dist = distanceMap.get(entry.id);
+        const distanceScore = Number.isFinite(dist) ? DISTANCE_WEIGHT / (1 + dist) : 0;
+        score += distanceScore;
+        let textScore = 0;
+        if(tokens.length){
+          textScore = scoreEntry(entry, tokens, query);
+          score += textScore;
+        }
+        const orderBoost = Math.max(0, imageSorted.length - idx) / Math.max(1, imageSorted.length);
+        score += orderBoost;
+        if(seedEntry && entry.id === seedEntry.id){
+          score += 5;
+        }
+        return { entry, score, idx, distance: dist, distanceScore, textScore };
+      });
+      scored.sort((a,b)=>b.score - a.score || a.idx - b.idx);
+      if(!scored.length) return [];
+      const topicBuckets = new Map();
+      scored.forEach(item=>{
+        const key = item.entry.topicId || item.entry.topicTitle || '未知類別';
+        const list = topicBuckets.get(key) || [];
+        list.push(item);
+        topicBuckets.set(key, list);
+      });
+      const rankedTopics = Array.from(topicBuckets.entries()).map(([topic, list])=>{
+        const best = list.reduce((acc,it)=>{
+          if(!acc || (Number.isFinite(it.distance) && it.distance < acc.distance)){
+            return { distance: it.distance, score: it.score };
+          }
+          if(!Number.isFinite(acc.distance) && it.score > acc.score){
+            return { distance: acc.distance, score: it.score };
+          }
+          return acc;
+        }, null) || { distance: Infinity, score: -Infinity };
+        return {
+          topic,
+          bestDistance: best.distance,
+          bestScore: best.score,
+          list: list.slice().sort((a,b)=>b.score - a.score || a.idx - b.idx)
+        };
+      }).sort((a,b)=>{
+        const da = Number.isFinite(a.bestDistance) ? a.bestDistance : Infinity;
+        const db = Number.isFinite(b.bestDistance) ? b.bestDistance : Infinity;
+        if(da !== db){
+          return da - db;
+        }
+        return b.bestScore - a.bestScore;
+      });
+      const primaryTopic = rankedTopics[0];
+      const primary = primaryTopic ? primaryTopic.list.map(it=>it.entry).slice(0,3) : [];
+      const remainder = rankedTopics
+        .slice(1)
+        .flatMap(group=>group.list.map(it=>it.entry));
+      lastTopicRanking = rankedTopics.map(group=>({
+        topic: group.topic,
+        bestDistance: group.bestDistance,
+        bestScore: group.bestScore,
+        entries: group.list.map(it=>it.entry)
+      }));
+      const ordered = rankedTopics.flatMap(group=>group.list.map(it=>it.entry));
+      if(DEBUG_AI){
+        console.groupCollapsed('AI 候選排序');
+        console.table(scored.slice(0,12).map(item=>({
+          id: item.entry.id,
+          topic: item.entry.topicTitle || item.entry.topicId,
+          score: item.score.toFixed(2),
+          distance: Number.isFinite(item.distance) ? item.distance.toFixed(2) : '∞',
+          distanceScore: item.distanceScore.toFixed(2),
+          textScore: item.textScore.toFixed(2)
+        })));
+        console.table(lastTopicRanking.map(group=>({
+          topic: group.topic,
+          bestDistance: Number.isFinite(group.bestDistance) ? group.bestDistance.toFixed(2) : '∞',
+          bestScore: group.bestScore.toFixed(2),
+          count: group.entries.length
+        })));
+        console.groupEnd();
+      }
+      lastCandidateSnapshot = scored.slice(0,12).map(item=>({
+        id: item.entry.id,
+        topic: item.entry.topicTitle || item.entry.topicId,
+        score: item.score,
+        distance: item.distance
+      }));
+      return ordered.slice(0,12);
+    }
+
+    function getAiCandidates(){
+      if(!knowledgeEntries.length) return [];
+      const rankedEntries = rankCandidates(currentKnowledgeEntry || null).slice(0, 3);
+      const candidates = rankedEntries.map((entry, idx)=>({
+        id: entry.id,
+        topicId: entry.topicId,
+        topic: entry.topicTitle,
+        description: entry.description || '',
+        laws: entry.laws || [],
+        suggestion: buildSuggestionsFromLaws(entry.laws || []),
+        rank: idx + 1
+      }));
+      if(DEBUG_AI){
+        console.groupCollapsed('送往 AI 的候選');
+        console.table(candidates.map(c=>({
+          id: c.id,
+          topic: c.topic,
+          rank: c.rank
+        })));
+        console.groupEnd();
+      }
+      return candidates;
+    }
+
+    async function runAiDetection(options={}){
+      const silent = !!options.silent;
+      if(aiDetecting) return;
+      if(!photoStore.length){
+        if(!silent) alert('請先上傳至少一張照片，再執行 AI 判斷。');
+        return;
+      }
+      if(!knowledgeEntries.length){
+        if(!silent) alert('知識庫尚未載入，無法進行 AI 判斷。');
+        return;
+      }
+      const payload = parseDataUrl(photoStore[0]?.dataUrl || '');
+      if(!payload){
+        if(!silent) alert('無法解析照片資料，請重新上傳。');
+        return;
+      }
+      const candidates = getAiCandidates();
+      if(!candidates.length){
+        if(!silent) alert('目前沒有可供比對的知識庫案例。');
+        return;
+      }
+      updateAiButtonState(true);
+      try{
+        const resp = await fetch('/api/image-report',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({
+            imageData: payload,
+            candidates,
+            context:{
+              topic: el.topic?.value || '',
+              description: el.description?.value || ''
+            }
+          })
+        });
+        const text = await resp.text();
+        if(!resp.ok){
+          throw new Error(text || `HTTP ${resp.status}`);
+        }
+        let result = null;
+        try{
+          result = text ? JSON.parse(text) : null;
+        }catch(parseErr){
+          throw new Error('AI 回傳格式錯誤');
+        }
+        if(!result || !result.id){
+          throw new Error('AI 回傳資料缺少案例 ID');
+        }
+        applyAiResult(result);
+        if(!silent) alert('AI 已完成缺失判斷並套用案例。');
+      }catch(err){
+        console.error('AI detect failed', err);
+        if(!silent) alert('AI 判斷失敗：' + err.message);
+      }finally{
+        updateAiButtonState(false);
+      }
+    }
+
+    function applyAiResult(result){
+        const entry = knowledgeEntries.find(item=>item.id === result.id) || currentKnowledgeEntry;
+        if(!entry){
+          alert('AI 指定的案例未在知識庫中找到，請手動挑選。');
+          return;
+        }
+      isApplyingCase = true;
+      try{
+        applyKnowledgeCase(entry);
+        if(result.description){
+          const trimmed = result.description.trim();
+          if(el.description){
+            el.description.value = trimmed;
+          }
+          userInputDescription = trimmed;
+        }
+        if(Array.isArray(result.laws)){
+          const resolved = result.laws.map(law=>({
+            chapter: law?.chapter || law?.title || '',
+            article: law?.article || '',
+            key: law?.key || law?.summary || law?.text || ''
+          })).filter(item=>item.chapter || item.article || item.key);
+        }
+        if(result.suggestion && el.suggestion){
+          el.suggestion.value = result.suggestion;
+        }
+        if(result.severity && el.severity){
+          el.severity.value = normalizeSeverity(result.severity);
+        }
+        userInputTopic = el.topic?.value || '';
+        userInputDescription = el.description?.value || '';
+      tagPhotosWithContext(getCurrentTopicContext());
+      renderReport(false);
+        autosave();
+      }finally{
+        isApplyingCase = false;
+      }
+    }
+
+    function prepareKnowledgeImageFeatures(){
+      knowledgeImageFeatures.clear();
+      const tasks = knowledgeEntries.map(async entry=>{
+        const imgs = Array.isArray(entry.images) ? entry.images : [];
+        const featureList = [];
+        for(const src of imgs){
+          try{
+            const feature = await getImageFeature(src);
+            if(feature) featureList.push({ feature, src });
+          }catch(err){
+            console.warn('無法載入知識庫圖片', src, err);
+          }
+        }
+        if(featureList.length) knowledgeImageFeatures.set(entry.id, featureList);
+      });
+      Promise.all(tasks).then(()=>scheduleAutoSelect());
+    }
+
+    async function getImageFeature(src){
+      if(imageFeatureCache.has(src)) return imageFeatureCache.get(src);
+      const feature = await computeImageFeature(src);
+      if(feature) imageFeatureCache.set(src, feature);
+      return feature;
+    }
+
+    function computeImageFeature(src){
+      return new Promise((resolve, reject)=>{
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = ()=>{
+          try{
+            const canvas = document.createElement('canvas');
+            canvas.width = FEATURE_SIZE;
+            canvas.height = FEATURE_SIZE;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, FEATURE_SIZE, FEATURE_SIZE);
+            const data = ctx.getImageData(0, 0, FEATURE_SIZE, FEATURE_SIZE).data;
+            const blocks = FEATURE_BLOCKS;
+            const blockSize = FEATURE_SIZE / FEATURE_BLOCKS;
+            const features = new Array(blocks * blocks).fill(0);
+            for(let y=0;y<FEATURE_SIZE;y++){
+              for(let x=0;x<FEATURE_SIZE;x++){
+                const idx = (y * FEATURE_SIZE + x) * 4;
+                const gray = (data[idx] + data[idx+1] + data[idx+2]) / 3 / 255;
+                const bx = Math.floor(x / blockSize);
+                const by = Math.floor(y / blockSize);
+                const bIdx = by * blocks + bx;
+                features[bIdx] += gray;
+              }
+            }
+            const pixelsPerBlock = blockSize * blockSize;
+            for(let i=0;i<features.length;i++){
+              features[i] = features[i] / pixelsPerBlock;
+            }
+            resolve(features);
+          }catch(err){ reject(err); }
+        };
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    function compareFeatures(a,b){
+      if(!a || !b || a.length !== b.length) return Infinity;
+      let sum = 0;
+      for(let i=0;i<a.length;i++){
+        const diff = a[i] - b[i];
+        sum += diff * diff;
+      }
+      return Math.sqrt(sum / a.length);
+    }
+
+    function updatePhotoFeature(){
+      if(!photoStore.length){
+        photoFeature = null;
+        photoFeatureSrc = '';
+        scheduleAutoSelect();
+        return;
+      }
+      const primary = photoStore[0];
+      if(primary.dataUrl === photoFeatureSrc){
+        scheduleAutoSelect();
+        return;
+      }
+      photoFeatureSrc = primary.dataUrl;
+      computeImageFeature(photoFeatureSrc).then(feature=>{
+        photoFeature = feature;
+        scheduleAutoSelect();
+      }).catch(err=>{
+        console.warn('無法解析照片特徵', err);
+        photoFeature = null;
+        scheduleAutoSelect();
+      });
+    }
+
+    function loadDraft(){
+      if(!el.saveLocal?.checked){
+        localStorage.removeItem(LS_KEY);
+        return;
+      }
+      try{
+        const raw = localStorage.getItem(LS_KEY);
+        if(!raw) return;
+        const data = JSON.parse(raw);
+        fillForm(data);
+        renderThumbs();
+        renderReport(false);
+      }catch{}
+    }
+
+    function openHome(){
+      closeUploadModal();
+      closeRatingModal();
+      closeGalleryModal();
+      closeFeedbackModal();
+      setActiveNav(null);
+    }
+
+    el.navUpload?.addEventListener('click', openUploadModal);
+    el.navGallery?.addEventListener('click', openGalleryModal);
+    el.navRating?.addEventListener('click', openRatingModal);
+    el.navFeedback?.addEventListener('click', openFeedbackModal);
+    el.closeRatingModal?.addEventListener('click', closeRatingModal);
+    el.closeGalleryModal?.addEventListener('click', closeGalleryModal);
+    el.closePhotoPreview?.addEventListener('click', closePhotoPreview);
+    el.closeModal?.addEventListener('click', closeUploadModal);
+    el.closeFeedbackModal?.addEventListener('click', closeFeedbackModal);
+    el.uploadModal?.addEventListener('click', (e)=>{ if(e.target === el.uploadModal) closeUploadModal(); });
+    el.ratingModal?.addEventListener('click', (e)=>{ if(e.target === el.ratingModal) closeRatingModal(); });
+    el.galleryModal?.addEventListener('click', (e)=>{ if(e.target === el.galleryModal) closeGalleryModal(); });
+    el.photoPreviewModal?.addEventListener('click', (e)=>{ if(e.target === el.photoPreviewModal) closePhotoPreview(); });
+    el.feedbackModal?.addEventListener('click', (e)=>{ if(e.target === el.feedbackModal) closeFeedbackModal(); });
+    el.feedbackSubmit?.addEventListener('click', submitFeedback);
+    el.wizardPrev?.addEventListener('click', ()=>setWizardStep(currentWizardStep-1));
+    el.wizardNext?.addEventListener('click', ()=>setWizardStep(currentWizardStep+1));
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'Escape'){
+        if(el.uploadModal?.classList.contains('show')) closeUploadModal();
+        else if(el.ratingModal?.classList.contains('show')) closeRatingModal();
+        else if(el.galleryModal?.classList.contains('show')) closeGalleryModal();
+        else if(el.photoPreviewModal?.classList.contains('show')) closePhotoPreview();
+        else if(el.feedbackModal?.classList.contains('show')) closeFeedbackModal();
+      }
+    });
+
+    loadGalleryHistory();
+    setActiveNav(null);
+    setWizardStep(1);
+    loadDraft();
+    loadKnowledge();
+    renderReport(false);
+    renderGallery();
+    renderRatingList();
+
+  </script>
+</body>
+</html>

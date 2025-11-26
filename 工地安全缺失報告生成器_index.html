@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>工地安全缺失報告生成器</title>
+  <style>
+    :root{
+      --bg:#f7f8fa;--card:#ffffff;--text:#111827;--muted:#6b7280;--border:#e5e7eb;
+      --accent:#2563eb;--accent-weak:#dbeafe;--danger:#dc2626;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,'Noto Sans','PingFang TC','Microsoft JhengHei',sans-serif;line-height:1.6}
+    header{position:sticky;top:0;background:rgba(255,255,255,.8);backdrop-filter:saturate(180%) blur(10px);border-bottom:1px solid var(--border);z-index:20}
+    .wrap{max-width:1100px;margin:0 auto;padding:20px}
+    h1{font-size:24px;margin:8px 0}
+    .grid{display:grid;gap:16px}
+    .grid.cols-2{grid-template-columns:repeat(2, minmax(0,1fr))}
+    .grid.cols-3{grid-template-columns:repeat(3, minmax(0,1fr))}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], input[type="date"], input[type="number"], textarea, select{
+      width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff;outline:none;
+    }
+    textarea{min-height:110px;resize:vertical}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .btn{appearance:none;border:1px solid var(--border);background:#fff;padding:10px 14px;border-radius:12px;cursor:pointer}
+    .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+    .btn.ghost{background:#fff}
+    .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap}
+    .muted{color:var(--muted);font-size:13px}
+    .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+    .thumb{position:relative;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fafafa}
+    .thumb img{width:100%;height:120px;object-fit:cover;display:block}
+    .thumb .cap{padding:6px 8px;font-size:12px}
+    .thumb .del{position:absolute;top:6px;right:6px;background:#fff;border:1px solid var(--border);border-radius:999px;padding:2px 6px;cursor:pointer}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:#fff;font-size:12px}
+    .print-only{display:none}
+    @media print{
+      header,.no-print{display:none !important}
+      .print-only{display:block}
+      body{background:#fff}
+      .report{box-shadow:none;border:none}
+    }
+    /* Report styles */
+    .report{background:#fff;border:1px solid var(--border);border-radius:16px;padding:28px}
+    .report h2{margin:0 0 8px 0;font-size:20px}
+    .meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+    .meta div{padding:8px 10px;border:1px solid var(--border);border-radius:10px}
+    .section{margin-top:16px}
+    .section h3{margin:0 0 6px 0;font-size:16px;border-left:4px solid var(--accent);padding-left:8px}
+    .lawbox{border:1px dashed var(--accent);background:var(--accent-weak);padding:10px;border-radius:10px}
+    .photogrid{display:grid;grid-template-columns:repeat(3, minmax(0,1fr));gap:8px}
+    .photogrid img{width:100%;height:160px;object-fit:cover;border-radius:10px;border:1px solid var(--border)}
+    .sign{display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-top:12px}
+    .sign div{height:70px;border:1px dashed var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;border:1px solid var(--border);font-size:12px;background:#fff}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>工地安全缺失報告生成器</h1>
+      <div class="muted">上傳照片、填寫欄位 → 生成可列印/匯出 PDF 的正式報告。資料僅保存在本地瀏覽器。</div>
+    </div>
+  </header>
+
+  <main class="wrap grid cols-2">
+    <!-- 左側：輸入區 -->
+    <section class="card no-print">
+      <div class="grid cols-2">
+        <div>
+          <label>專案名稱</label>
+          <input id="projectName" type="text" placeholder="例如：XX 大樓新建工程" />
+        </div>
+        <div>
+          <label>工地/場址</label>
+          <input id="siteLocation" type="text" placeholder="地址或工地名稱" />
+        </div>
+        <div>
+          <label>稽核日期</label>
+          <input id="auditDate" type="date" />
+        </div>
+        <div>
+          <label>稽核人</label>
+          <input id="auditor" type="text" placeholder="姓名／單位" />
+        </div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label>主題</label>
+          <input id="topic" type="text" placeholder="缺失主題（例：材料堆放不當、墜落防護不足）" />
+        </div>
+        <div>
+          <label>說明（事實描述）</label>
+          <textarea id="description" placeholder="客觀描述現場狀況、位置、數量、規格、時間點等"></textarea>
+        </div>
+
+        <div class="grid cols-3">
+          <div>
+            <label>缺失等級</label>
+            <select id="severity">
+              <option value="一般">一般</option>
+              <option value="重大">重大</option>
+              <option value="危及生命">危及生命</option>
+            </select>
+          </div>
+          <div>
+            <label>建議限期（天）</label>
+            <input id="dueDays" type="number" min="0" placeholder="例如 3" />
+          </div>
+          <div>
+            <label>擬開罰金額（新台幣）</label>
+            <input id="penalty" type="number" min="0" step="1000" placeholder="可留空" />
+          </div>
+        </div>
+
+        <div class="grid cols-3">
+          <div>
+            <label>法規章節</label>
+            <input id="lawChapter" type="text" placeholder="例：職業安全衛生設施規則 第X章第Y節" list="law-chapter-list" />
+            <datalist id="law-chapter-list"></datalist>
+          </div>
+          <div>
+            <label>法規條號</label>
+            <input id="lawArticle" type="text" placeholder="例：第 XXX 條" list="law-article-list" />
+            <datalist id="law-article-list"></datalist>
+          </div>
+          <div>
+            <label>法規要點</label>
+            <input id="lawKey" type="text" placeholder="簡述重點（自動帶入可再修改）" />
+          </div>
+        </div>
+
+        <div>
+          <label>改善建議</label>
+          <textarea id="suggestion" placeholder="提出具體可行的改善作為、材料/規格、負責單位等"></textarea>
+        </div>
+
+        <div>
+          <label>上傳現場照片（可多張）</label>
+          <input id="photos" type="file" accept="image/*" multiple />
+          <div id="photoList" class="photos" style="margin-top:10px;"></div>
+        </div>
+
+        <div class="toolbar">
+          <button class="btn ghost" id="importJsonBtn">匯入 JSON</button>
+          <button class="btn ghost" id="exportJsonBtn">下載 JSON</button>
+          <button class="btn" id="clearBtn">清空</button>
+          <div class="pill"><input type="checkbox" id="saveLocal" checked/> 自動暫存</div>
+          <div class="pill">版本 <strong>v1.0</strong></div>
+        </div>
+
+        <div class="toolbar">
+          <button class="btn primary" id="buildBtn">一鍵生成報告</button>
+          <button class="btn" id="printBtn">匯出 PDF（列印）</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側：預覽/輸出區 -->
+    <section class="card report" id="reportCard">
+      <h2>工地安全缺失報告</h2>
+      <div class="muted">此區為即時預覽，點選「一鍵生成報告」可更新。</div>
+
+      <div class="meta">
+        <div><strong>專案名稱：</strong><span id="r_projectName">—</span></div>
+        <div><strong>工地/場址：</strong><span id="r_siteLocation">—</span></div>
+        <div><strong>稽核日期：</strong><span id="r_auditDate">—</span></div>
+        <div><strong>稽核人：</strong><span id="r_auditor">—</span></div>
+      </div>
+
+      <div class="section">
+        <h3>討論事項／觀察重點</h3>
+        <div><span class="badge" id="r_severity">一般</span>　主題：<strong id="r_topic">—</strong></div>
+        <div style="margin-top:6px;" id="r_description">—</div>
+      </div>
+
+      <div class="section">
+        <h3>違反法規</h3>
+        <div class="lawbox">
+          <div><strong id="r_lawChapter">—</strong>　<span id="r_lawArticle"></span></div>
+          <div style="margin-top:4px" id="r_lawKey">—</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>結論與改善建議</h3>
+        <div id="r_suggestion">—</div>
+        <div style="margin-top:6px">
+          <span>建議限期：<strong id="r_due">—</strong></span>
+          <span style="margin-left:12px">擬開罰金額：<strong id="r_penalty">—</strong></span>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>現場照片</h3>
+        <div id="r_photos" class="photogrid"></div>
+      </div>
+
+      <div class="section">
+        <h3>簽核</h3>
+        <div class="sign">
+          <div>承攬商代表簽章</div>
+          <div>監造單位簽章</div>
+          <div>業主/工地主任簽章</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <input id="jsonFile" type="file" accept="application/json" hidden />
+
+  <script>
+    // ===== 簡易法規資料（可自行擴充） =====
+    const LAW_DB = [
+      {chapter:"職業安全衛生設施規則 第4章 墜落、物體飛落與崩塌防止", article:"第164條", key:"工作場所四周應設置護欄、安全網、蓋板或其他防墜設施。"},
+      {chapter:"職業安全衛生設施規則 第5章 起重與吊掛作業", article:"第227條", key:"吊掛作業應使用適當索具並防止脫落，作業半徑內非相關人員不得進入。"},
+      {chapter:"職業安全衛生設施規則 第3章 機械與設備", article:"第80條", key:"機械運轉部位應設置防護裝置，並定期檢點與維護。"},
+      {chapter:"職業安全衛生設施規則 第9章 火災與爆炸防止", article:"第282條", key:"易燃物品之儲放應保持通風與防火間距，禁火區明確標示。"},
+      {chapter:"廢棄物清理法 施工現場管理", article:"第27條", key:"廢棄物應分類、妥善收容並防止飛散、流失、滲漏。"}
+    ];
+
+    const qs = (sel)=>document.querySelector(sel);
+    const el = {
+      projectName: qs('#projectName'),
+      siteLocation: qs('#siteLocation'),
+      auditDate: qs('#auditDate'),
+      auditor: qs('#auditor'),
+      topic: qs('#topic'),
+      description: qs('#description'),
+      severity: qs('#severity'),
+      dueDays: qs('#dueDays'),
+      penalty: qs('#penalty'),
+      lawChapter: qs('#lawChapter'),
+      lawArticle: qs('#lawArticle'),
+      lawKey: qs('#lawKey'),
+      suggestion: qs('#suggestion'),
+      photos: qs('#photos'),
+      photoList: qs('#photoList'),
+
+      buildBtn: qs('#buildBtn'),
+      printBtn: qs('#printBtn'),
+      clearBtn: qs('#clearBtn'),
+      saveLocal: qs('#saveLocal'),
+      importJsonBtn: qs('#importJsonBtn'),
+      exportJsonBtn: qs('#exportJsonBtn'),
+      jsonFile: qs('#jsonFile'),
+
+      r: {
+        projectName: qs('#r_projectName'),
+        siteLocation: qs('#r_siteLocation'),
+        auditDate: qs('#r_auditDate'),
+        auditor: qs('#r_auditor'),
+        topic: qs('#r_topic'),
+        description: qs('#r_description'),
+        severity: qs('#r_severity'),
+        lawChapter: qs('#r_lawChapter'),
+        lawArticle: qs('#r_lawArticle'),
+        lawKey: qs('#r_lawKey'),
+        suggestion: qs('#r_suggestion'),
+        due: qs('#r_due'),
+        penalty: qs('#r_penalty'),
+        photos: qs('#r_photos')
+      }
+    };
+
+    // 初始化法規 datalist
+    const dlChapter = qs('#law-chapter-list');
+    const dlArticle = qs('#law-article-list');
+    const uniqCh = [...new Set(LAW_DB.map(x=>x.chapter))];
+    uniqCh.forEach(c=>{const o=document.createElement('option');o.value=c;dlChapter.appendChild(o)});
+    LAW_DB.forEach(x=>{const o=document.createElement('option');o.value=x.article;dlArticle.appendChild(o)});
+
+    el.lawChapter.addEventListener('change', ()=>{
+      const row = LAW_DB.find(x=>x.chapter===el.lawChapter.value && (!el.lawArticle.value || x.article===el.lawArticle.value));
+      if(row){ el.lawKey.value = row.key; if(!el.lawArticle.value) el.lawArticle.value=row.article; }
+    });
+    el.lawArticle.addEventListener('change', ()=>{
+      const row = LAW_DB.find(x=>x.article===el.lawArticle.value && (!el.lawChapter.value || x.chapter===el.lawChapter.value));
+      if(row){ el.lawKey.value=row.key; if(!el.lawChapter.value) el.lawChapter.value=row.chapter; }
+    });
+
+    // 照片處理
+    let photoStore = []; // {name, dataUrl, caption}
+    el.photos.addEventListener('change', async (e)=>{
+      const files = [...e.target.files];
+      for(const f of files){
+        const dataUrl = await fileToDataURL(f);
+        photoStore.push({name:f.name, dataUrl, caption:''});
+      }
+      renderThumbs();
+      autosave();
+    });
+
+    function renderThumbs(){
+      el.photoList.innerHTML='';
+      photoStore.forEach((p,i)=>{
+        const wrap = document.createElement('div');
+        wrap.className='thumb';
+        wrap.innerHTML = `
+          <img src="${p.dataUrl}" alt="photo-${i}"/>
+          <button class="del" title="刪除" data-idx="${i}">×</button>
+          <div class="cap"><input data-cap="${i}" type="text" placeholder="照片說明" value="${escapeHtml(p.caption)}" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:8px"/></div>
+        `;
+        el.photoList.appendChild(wrap);
+      });
+      el.photoList.querySelectorAll('.del').forEach(btn=>btn.addEventListener('click', (e)=>{
+        const idx = +e.currentTarget.dataset.idx;
+        photoStore.splice(idx,1);
+        renderThumbs();
+        autosave();
+      }));
+      el.photoList.querySelectorAll('input[data-cap]').forEach(inp=>inp.addEventListener('input',(e)=>{
+        const idx = +e.currentTarget.dataset.cap;
+        photoStore[idx].caption = e.currentTarget.value;
+        autosave();
+      }));
+    }
+
+    function fileToDataURL(file){
+      return new Promise((res,rej)=>{
+        const fr = new FileReader();
+        fr.onload = ()=>res(fr.result);
+        fr.onerror = rej;
+        fr.readAsDataURL(file);
+      });
+    }
+
+    function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' }[m])) }
+
+    // 生成報告
+    el.buildBtn.addEventListener('click', ()=>{
+      const data = gather();
+      // 填入右側
+      el.r.projectName.textContent = data.projectName || '—';
+      el.r.siteLocation.textContent = data.siteLocation || '—';
+      el.r.auditDate.textContent = data.auditDate || '—';
+      el.r.auditor.textContent = data.auditor || '—';
+      el.r.topic.textContent = data.topic || '—';
+      el.r.description.textContent = data.description || '—';
+      el.r.severity.textContent = data.severity || '一般';
+      el.r.lawChapter.textContent = data.lawChapter || '—';
+      el.r.lawArticle.textContent = data.lawArticle || '';
+      el.r.lawKey.textContent = data.lawKey || '—';
+      el.r.suggestion.textContent = data.suggestion || '—';
+      el.r.due.textContent = data.dueDays ? (data.dueDays + ' 天內改善') : '—';
+      el.r.penalty.textContent = data.penalty ? ('NT$ ' + Number(data.penalty).toLocaleString()) : '—';
+      // 照片
+      el.r.photos.innerHTML='';
+      (data.photos||[]).forEach(p=>{
+        const w = document.createElement('div');
+        w.innerHTML = `<img src="${p.dataUrl}" alt=""><div style="font-size:12px;color:#374151;margin-top:2px">${escapeHtml(p.caption||'')}</div>`;
+        el.r.photos.appendChild(w);
+      });
+      // 滾到報告頂
+      document.getElementById('reportCard').scrollIntoView({behavior:'smooth'});
+      autosave();
+    });
+
+    // 列印
+    el.printBtn.addEventListener('click', ()=>{
+      if(document.activeElement) document.activeElement.blur();
+      window.print();
+    });
+
+    // 清空
+    el.clearBtn.addEventListener('click', ()=>{
+      if(!confirm('確定清空目前所有欄位與照片？')) return;
+      Object.values(el).forEach(v=>{
+        if(v && v.tagName==='INPUT' && v.type!=='file') v.value='';
+        if(v && v.tagName==='TEXTAREA') v.value='';
+        if(v && v.tagName==='SELECT') v.selectedIndex=0;
+      });
+      photoStore = [];
+      renderThumbs();
+      autosave(true);
+      // 重置預覽
+      el.r.projectName.textContent='—';
+      el.r.siteLocation.textContent='—';
+      el.r.auditDate.textContent='—';
+      el.r.auditor.textContent='—';
+      el.r.topic.textContent='—';
+      el.r.description.textContent='—';
+      el.r.severity.textContent='一般';
+      el.r.lawChapter.textContent='—';
+      el.r.lawArticle.textContent='';
+      el.r.lawKey.textContent='—';
+      el.r.suggestion.textContent='—';
+      el.r.due.textContent='—';
+      el.r.penalty.textContent='—';
+      el.r.photos.innerHTML='';
+    });
+
+    // 匯出 JSON
+    el.exportJsonBtn.addEventListener('click', ()=>{
+      const data = gather();
+      const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'safety_report_data.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    // 匯入 JSON
+    el.importJsonBtn.addEventListener('click', ()=>{
+      el.jsonFile.value = '';
+      el.jsonFile.click();
+    });
+    el.jsonFile.addEventListener('change', async (e)=>{
+      const file = e.target.files[0];
+      if(!file) return;
+      try{
+        const text = await file.text();
+        const data = JSON.parse(text);
+        fillForm(data);
+        renderThumbs();
+        autosave();
+        alert('已匯入。請按「一鍵生成報告」更新預覽。');
+      }catch(err){
+        alert('匯入失敗：' + err.message);
+      }
+    });
+
+    // 自動暫存
+    const LS_KEY = 'safety_report_draft_v1';
+    function autosave(clear=false){
+      if(!el.saveLocal.checked) return;
+      if(clear){ localStorage.removeItem(LS_KEY); return; }
+      const data = gather();
+      localStorage.setItem(LS_KEY, JSON.stringify(data));
+    }
+    function loadDraft(){
+      try{
+        const raw = localStorage.getItem(LS_KEY);
+        if(!raw) return;
+        const data = JSON.parse(raw);
+        fillForm(data);
+        renderThumbs();
+      }catch{}
+    }
+    function fillForm(d){
+      el.projectName.value = d.projectName||'';
+      el.siteLocation.value = d.siteLocation||'';
+      el.auditDate.value = d.auditDate||'';
+      el.auditor.value = d.auditor||'';
+      el.topic.value = d.topic||'';
+      el.description.value = d.description||'';
+      el.severity.value = d.severity||'一般';
+      el.dueDays.value = d.dueDays||'';
+      el.penalty.value = d.penalty||'';
+      el.lawChapter.value = d.lawChapter||'';
+      el.lawArticle.value = d.lawArticle||'';
+      el.lawKey.value = d.lawKey||'';
+      el.suggestion.value = d.suggestion||'';
+      photoStore = Array.isArray(d.photos)? d.photos : [];
+    }
+    function gather(){
+      return {
+        projectName: el.projectName.value.trim(),
+        siteLocation: el.siteLocation.value.trim(),
+        auditDate: el.auditDate.value,
+        auditor: el.auditor.value.trim(),
+        topic: el.topic.value.trim(),
+        description: el.description.value.trim(),
+        severity: el.severity.value,
+        dueDays: el.dueDays.value ? Number(el.dueDays.value) : '',
+        penalty: el.penalty.value ? Number(el.penalty.value) : '',
+        lawChapter: el.lawChapter.value.trim(),
+        lawArticle: el.lawArticle.value.trim(),
+        lawKey: el.lawKey.value.trim(),
+        suggestion: el.suggestion.value.trim(),
+        photos: photoStore
+      };
+    }
+
+    // 啟動
+    loadDraft();
+  </script>
+</body>
+</html>

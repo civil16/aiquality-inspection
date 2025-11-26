@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>工地安全缺失報告生成器</title>
+  <style>
+    :root{
+      --bg:#f3f4f6;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --text:#1f2937;
+      --primary:#2563eb;
+      --primary-soft:#eff6ff;
+      --border:#e5e7eb;
+      --sidebar:#0f172a;
+      --sidebar-accent:#1e293b;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:'Inter','Microsoft JhengHei',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+    a{color:inherit;text-decoration:none}
+    button{font-family:inherit}
+
+    .app-shell{display:flex;min-height:100vh;background:var(--bg);}
+    .sidebar{width:230px;background:var(--sidebar);color:#cbd5f5;display:flex;flex-direction:column;padding:28px 20px;gap:32px;}
+    .sidebar-header{display:flex;align-items:center;gap:12px;font-weight:600;}
+    .logo-dot{width:32px;height:32px;border-radius:12px;background:linear-gradient(135deg,#38bdf8 0%,#6366f1 100%);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;}
+    .brand{display:block;font-size:16px;color:#fff;}
+    .brand-sub{display:block;font-size:12px;color:#7c86b1;margin-top:2px;}
+
+    .nav{display:grid;gap:6px;}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:none;background:transparent;color:inherit;font-size:14px;cursor:pointer;transition:background .2s,color .2s,transform .2s;}
+    .nav-item .icon{font-size:18px;}
+    .nav-item:hover{background:rgba(148,163,184,.12);transform:translateX(2px);}
+    .nav-item.active{background:rgba(148,163,184,.18);color:#fff;}
+    .sidebar-footer{margin-top:auto;}
+
+    .main-column{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg);}
+    .topbar{height:64px;background:var(--card);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 32px;position:sticky;top:0;z-index:5;}
+    .breadcrumbs{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);}
+    .crumb-link{color:var(--primary);}
+    .crumb-current{color:var(--text);font-weight:600;}
+    .topbar-actions{display:flex;gap:10px;}
+    .ghost-btn,.primary-btn{border-radius:10px;padding:8px 16px;border:1px solid var(--border);background:#f9fafb;color:var(--text);cursor:pointer;font-weight:600;transition:background .2s,box-shadow .2s;}
+    .primary-btn{background:var(--primary);color:#fff;border-color:var(--primary);box-shadow:0 12px 24px rgba(37,99,235,.2);}
+    .ghost-btn:hover{background:#e2e8f0;}
+    .primary-btn:hover{box-shadow:0 16px 32px rgba(37,99,235,.28);}
+
+    .content-area{flex:1;padding:32px;overflow-y:auto;min-height:0;display:flex;align-items:center;justify-content:center;}
+    .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:80px 20px;color:var(--muted);text-align:center;}
+    .empty-state h2{margin:0;color:#1f2937;font-size:20px;}
+    .empty-state p{margin:0;font-size:14px;}
+    .empty-icon{width:84px;height:84px;border-radius:28px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:40px;}
+    .content-grid{display:grid;gap:24px;grid-template-columns:minmax(0,60%) minmax(0,40%);align-items:start;}
+    .panel{background:var(--card);border-radius:20px;border:1px solid var(--border);box-shadow:0 18px 35px rgba(15,23,42,.08);padding:26px 28px;}
+    .panel-heading{margin-bottom:18px;}
+    .panel-title{margin:0;font-size:20px;font-weight:700;color:#111827;}
+    .panel-subtitle{margin:6px 0 0 0;font-size:13px;color:var(--muted);}
+    .panel-body{display:flex;flex-direction:column;gap:18px;}
+
+    .form-grid-2,.form-grid-3{display:grid;gap:16px;}
+    .form-grid-2{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .form-grid-3{grid-template-columns:repeat(3,minmax(0,1fr));}
+    @media(max-width:1200px){.content-grid{grid-template-columns:1fr;}.form-grid-2,.form-grid-3{grid-template-columns:1fr;}}
+    label{display:block;font-size:13px;font-weight:600;color:#1f2937;margin-bottom:6px;}
+    input[type="text"],input[type="date"],input[type="number"],textarea,select{width:100%;border:1px solid rgba(148,163,184,.5);border-radius:12px;padding:11px 13px;font-size:14px;background:rgba(249,250,251,.95);transition:border-color .2s,box-shadow .2s;}
+    input:focus,textarea:focus,select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.15);background:#fff;}
+    textarea{min-height:110px;resize:vertical;}
+
+    .toolbar{display:flex;gap:12px;flex-wrap:wrap;}
+    .toolbar .btn{border-radius:12px;border:1px solid rgba(148,163,184,.5);background:#f8fafc;color:#1f2937;padding:9px 16px;cursor:pointer;font-weight:600;}
+    .toolbar .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 12px 24px rgba(37,99,235,.25);}
+
+    .photos{border:1px dashed rgba(148,163,184,.6);border-radius:14px;background:#f9fafb;padding:12px;}
+
+    .report-panel .meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0;font-size:13px;color:#475569;}
+    .section{margin-top:20px;}
+    .section h3{margin:0 0 10px 0;font-size:15px;color:#0f172a;}
+    .badge{display:inline-block;background:rgba(37,99,235,.1);color:#1d4ed8;padding:2px 10px;border-radius:999px;font-size:12px;}
+    .lawbox{border:1px solid rgba(37,99,235,.15);background:rgba(37,99,235,.08);padding:12px;border-radius:14px;color:#1e3a8a;font-size:13px;}
+    .photogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;}
+    .photogrid img{width:100%;height:140px;object-fit:cover;border-radius:12px;border:1px solid rgba(148,163,184,.35);}
+    .sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;}
+    .sign div{border:1px dashed rgba(148,163,184,.6);border-radius:12px;height:72px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px;}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.5);font-size:12px;background:#f1f5f9;}
+    input[type="checkbox"]{width:auto;}
+
+    .rating-wrapper{border:1px solid var(--border);border-radius:16px;padding:16px;background:#f8fafc;}
+    .rating-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-weight:600;color:#0f172a;}
+    .rating-header span:last-child{color:var(--muted);font-size:13px;}
+    .rating-stars{display:inline-flex;gap:4px;font-size:0;}
+    .rating-stars button{border:none;background:none;padding:0;font-size:22px;cursor:pointer;color:#d1d5db;transition:color .2s;}
+    .rating-stars button.filled,.rating-stars button.preview{color:#facc15;}
+    .rating-stars button:focus{outline:2px solid rgba(37,99,235,.3);outline-offset:2px;border-radius:6px;}
+    .rating-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border);}
+    .rating-item:first-of-type{border-top:none;}
+    .rating-label{flex:0 0 160px;font-size:13px;color:#1f2937;}
+    .rating-note{font-size:12px;color:#6b7280;min-width:64px;text-align:right;}
+    .rating-wrapper .muted{margin-top:6px;font-size:12px;color:#94a3b8;display:block;}
+
+    .rating-report{display:flex;flex-direction:column;gap:6px;}
+    .rating-report-summary{font-weight:600;color:#1f2937;}
+    .rating-report-row{display:flex;justify-content:space-between;font-size:13px;color:#475569;}
+    .rating-report-row .stars{font-size:15px;}
+    .rating-report-row .stars .star{color:#d1d5db;}
+    .rating-report-row .stars .star.filled{color:#facc15;}
+
+    .modal-backdrop{
+      position:fixed;
+      inset:0;
+      background:rgba(15,23,42,.55);
+      display:flex;
+      justify-content:center;
+      align-items:flex-start;
+      padding:48px 24px;
+      overflow:auto;
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .2s ease;
+    }
+    .modal-backdrop.show{opacity:1;pointer-events:auto;}
+    .modal-window{
+      width:min(1100px,100%);
+      background:var(--bg);
+      border-radius:24px;
+      box-shadow:0 32px 70px rgba(15,23,42,.35);
+      transform:translateY(-16px);
+      transition:transform .2s ease;
+      overflow:hidden;
+    }
+    .modal-backdrop.show .modal-window{transform:translateY(0);}
+    .modal-header{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      padding:24px 28px;
+      border-bottom:1px solid var(--border);
+      background:var(--card);
+    }
+    .modal-header h2{margin:0;font-size:20px;}
+    .modal-header .panel-subtitle{margin-top:6px;}
+    .modal-body{padding:24px 28px;}
+    .close-modal{
+      border:none;
+      background:transparent;
+      font-size:28px;
+      color:var(--muted);
+      cursor:pointer;
+      line-height:1;
+    }
+    .close-modal:hover{color:var(--text);}
+    .modal-open{overflow:hidden;}
+
+    @media(max-width:900px){.topbar{padding:0 20px;}.content-area{padding:20px;}.sidebar{display:none;}.content-grid{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span class="logo-dot">工</span>
+        <div>
+          <span class="brand">工地巡檢中心</span>
+          <span class="brand-sub">Inspection Console</span>
+        </div>
+      </div>
+      <nav class="nav">
+        <button class="nav-item" id="navHome"><span class="icon">🏠</span><span>專案總覽</span></button>
+        <button class="nav-item" id="navUpload"><span class="icon">📤</span><span>上傳照片</span></button>
+        <button class="nav-item"><span class="icon">🖼️</span><span>圖片總覽</span></button>
+        <button class="nav-item"><span class="icon">⭐</span><span>AI 摘要評分</span></button>
+        <button class="nav-item"><span class="icon">💬</span><span>我的回饋</span></button>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="nav-item"><span class="icon">⚙️</span><span>參數設定</span></button>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="breadcrumbs">
+          <a href="#" class="crumb-link">返回專案列表</a>
+          <span class="crumb-sep">/</span>
+          <span class="crumb-current">(工安缺失) 新法規檢查 10/19</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="ghost-btn" id="quickExport">匯出報告</button>
+          <button class="primary-btn" id="quickCreate">新增缺失</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <div class="empty-state">
+          <div class="empty-icon">🗂️</div>
+          <h2>尚未選擇功能</h2>
+          <p>請從左側選擇「上傳照片」開始。</p>
+        </div>
+      </main>
+      <div class="modal-backdrop" id="uploadModal">
+        <div class="modal-window">
+          <div class="modal-header">
+            <div>
+              <h2>上傳照片與生成報告</h2>
+              <p class="panel-subtitle">上傳現場照片並補齊缺失資訊，系統將比對知識庫案例</p>
+            </div>
+            <button type="button" class="close-modal" id="closeModal" aria-label="關閉">×</button>
+          </div>
+          <div class="modal-body">
+            <div class="content-grid">
+              <section class="panel form-panel">
+                <div class="panel-body">
+                  <div class="form-grid-2">
+                    <div>
+                      <label>專案名稱</label>
+                      <input id="projectName" type="text" placeholder="例如：XX 大樓新建工程" />
+                    </div>
+                    <div>
+                      <label>工地/場址</label>
+                      <input id="siteLocation" type="text" placeholder="地址或工地名稱" />
+                    </div>
+                    <div>
+                      <label>稽核日期</label>
+                      <input id="auditDate" type="date" />
+                    </div>
+                    <div>
+                      <label>稽核人</label>
+                      <input id="auditor" type="text" placeholder="姓名／單位" />
+                    </div>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div>
+                      <label>主題</label>
+                      <input id="topic" type="text" placeholder="缺失主題（例：材料堆放不當、墜落防護不足）" />
+                    </div>
+                    <div>
+                      <label>說明（事實描述）</label>
+                      <textarea id="description" placeholder="客觀描述現場狀況、位置、數量、規格、時間點等"></textarea>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-3">
+                    <div>
+                      <label>缺失等級</label>
+                      <select id="severity">
+                        <option value="一般">一般</option>
+                        <option value="重大">重大</option>
+                        <option value="危及生命">危及生命</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label>建議限期（天）</label>
+                      <input id="dueDays" type="number" min="0" placeholder="例如 3" />
+                    </div>
+                    <div>
+                      <label>擬開罰金額（新台幣）</label>
+                      <input id="penalty" type="number" min="0" step="1000" placeholder="可留空" />
+                    </div>
+                  </div>
+
+                  <div class="form-grid-3">
+                    <div>
+                      <label>法規章節</label>
+                      <input id="lawChapter" type="text" placeholder="例：職業安全衛生設施規則 第X章第Y節" list="law-chapter-list" />
+                      <datalist id="law-chapter-list"></datalist>
+                    </div>
+                    <div>
+                      <label>法規條號</label>
+                      <input id="lawArticle" type="text" placeholder="例：第 XXX 條" list="law-article-list" />
+                      <datalist id="law-article-list"></datalist>
+                    </div>
+                    <div>
+                      <label>法規要點</label>
+                      <input id="lawKey" type="text" placeholder="簡述重點（自動帶入可再修改）" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label>改善建議</label>
+                    <textarea id="suggestion" placeholder="提出具體可行的改善作為、材料/規格、負責單位等"></textarea>
+                  </div>
+
+                  <div class="rating-wrapper">
+                    <div class="rating-header">
+                      <span>平均評分：</span>
+                      <span id="ratingSummary">尚未評分</span>
+                    </div>
+                    <div id="ratingItems">
+                      <div class="rating-item" data-rating-item="content">
+                        <span class="rating-label">缺失內容符合性</span>
+                        <div class="rating-stars" role="radiogroup" aria-label="缺失內容符合性評分">
+                          <button type="button" data-value="1" aria-label="1 顆星">&#9733;</button>
+                          <button type="button" data-value="2" aria-label="2 顆星">&#9733;</button>
+                          <button type="button" data-value="3" aria-label="3 顆星">&#9733;</button>
+                          <button type="button" data-value="4" aria-label="4 顆星">&#9733;</button>
+                          <button type="button" data-value="5" aria-label="5 顆星">&#9733;</button>
+                        </div>
+                        <span class="rating-note">未評分</span>
+                      </div>
+                      <div class="rating-item" data-rating-item="potential">
+                        <span class="rating-label">潛在缺失辨識</span>
+                        <div class="rating-stars" role="radiogroup" aria-label="潛在缺失辨識評分">
+                          <button type="button" data-value="1" aria-label="1 顆星">&#9733;</button>
+                          <button type="button" data-value="2" aria-label="2 顆星">&#9733;</button>
+                          <button type="button" data-value="3" aria-label="3 顆星">&#9733;</button>
+                          <button type="button" data-value="4" aria-label="4 顆星">&#9733;</button>
+                          <button type="button" data-value="5" aria-label="5 顆星">&#9733;</button>
+                        </div>
+                        <span class="rating-note">未評分</span>
+                      </div>
+                      <div class="rating-item" data-rating-item="scene">
+                        <span class="rating-label">場景描述準確性</span>
+                        <div class="rating-stars" role="radiogroup" aria-label="場景描述準確性評分">
+                          <button type="button" data-value="1" aria-label="1 顆星">&#9733;</button>
+                          <button type="button" data-value="2" aria-label="2 顆星">&#9733;</button>
+                          <button type="button" data-value="3" aria-label="3 顆星">&#9733;</button>
+                          <button type="button" data-value="4" aria-label="4 顆星">&#9733;</button>
+                          <button type="button" data-value="5" aria-label="5 顆星">&#9733;</button>
+                        </div>
+                        <span class="rating-note">未評分</span>
+                      </div>
+                      <div class="rating-item" data-rating-item="law">
+                        <span class="rating-label">法規合適性</span>
+                        <div class="rating-stars" role="radiogroup" aria-label="法規合適性評分">
+                          <button type="button" data-value="1" aria-label="1 顆星">&#9733;</button>
+                          <button type="button" data-value="2" aria-label="2 顆星">&#9733;</button>
+                          <button type="button" data-value="3" aria-label="3 顆星">&#9733;</button>
+                          <button type="button" data-value="4" aria-label="4 顆星">&#9733;</button>
+                          <button type="button" data-value="5" aria-label="5 顆星">&#9733;</button>
+                        </div>
+                        <span class="rating-note">未評分</span>
+                      </div>
+                    </div>
+                    <span class="muted">評分僅存於本機，可協助檢視報告品質。</span>
+                  </div>
+
+                  <div>
+                    <label>上傳現場照片（可多張）</label>
+                    <input id="photos" type="file" accept="image/*" multiple />
+                    <div id="photoList" class="photos" style="margin-top:10px;"></div>
+                  </div>
+
+                  <div class="toolbar">
+                    <button class="btn ghost" id="importJsonBtn">匯入 JSON</button>
+                    <button class="btn ghost" id="exportJsonBtn">下載 JSON</button>
+                    <button class="btn" id="clearBtn">清空</button>
+                    <div class="pill"><input type="checkbox" id="saveLocal"/> 自動暫存</div>
+                    <div class="pill">版本 <strong>v1.0</strong></div>
+                  </div>
+
+                  <div class="toolbar">
+                    <button class="btn primary" id="buildBtn">一鍵生成報告</button>
+                    <button class="btn" id="printBtn">匯出 PDF（列印）</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel report-panel" id="reportCard">
+                <h2 class="panel-title" style="margin-bottom:8px;">工地安全缺失報告</h2>
+                <p class="panel-subtitle">此區為即時預覽，點選「一鍵生成報告」可更新。</p>
+                <div class="meta">
+                  <div><strong>專案名稱：</strong><span id="r_projectName">—</span></div>
+                  <div><strong>工地/場址：</strong><span id="r_siteLocation">—</span></div>
+                  <div><strong>稽核日期：</strong><span id="r_auditDate">—</span></div>
+                  <div><strong>稽核人：</strong><span id="r_auditor">—</span></div>
+                </div>
+                <div class="section">
+                  <h3>討論事項／觀察重點</h3>
+                  <div><span class="badge" id="r_severity">一般</span>　主題：<strong id="r_topic">—</strong></div>
+                  <div style="margin-top:6px;" id="r_description">—</div>
+                  <div style="margin-top:6px;" class="muted">平均評分：<span id="r_rating">未評分</span></div>
+                </div>
+                <div class="section">
+                  <h3>違反法規</h3>
+                  <div class="lawbox">
+                    <div><strong id="r_lawChapter">—</strong>　<span id="r_lawArticle"></span></div>
+                    <div style="margin-top:4px" id="r_lawKey">—</div>
+                  </div>
+                </div>
+                <div class="section">
+                  <h3>結論與改善建議</h3>
+                  <div id="r_suggestion">—</div>
+                  <div style="margin-top:6px">
+                    <span>建議限期：<strong id="r_due">—</strong></span>
+                    <span style="margin-left:12px">擬開罰金額：<strong id="r_penalty">—</strong></span>
+                  </div>
+                </div>
+                <div class="section">
+                  <h3>現場照片</h3>
+                  <div id="r_photos" class="photogrid"></div>
+                </div>
+                <div class="section">
+                  <h3>簽核</h3>
+                  <div class="sign">
+                    <div>承攬商代表簽章</div>
+                    <div>監造單位簽章</div>
+                    <div>業主/工地主任簽章</div>
+                  </div>
+                </div>
+              </section>
+            </div>
+            <div id="caseBox" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input id="jsonFile" type="file" accept="application/json" hidden />
